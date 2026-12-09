@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}기기 · HackNyang MFC{% endblock %}
+{% block body %}
+<h1 class="page">기기</h1>
+<section class="card">
+  <p><span class="dot {{ 'ok' if device.ok else ('unk' if device.ok is none else 'bad') }}"></span>{{ device.text }}</p>
+  <p class="muted">대시보드 설정: {{ connect_mode }}. 연결 방식은 ADB가 보고한 실제 연결로 표시합니다.</p>
+  {% if device.devices %}
+  <div class="scroll"><table>
+    <tr><th>기기(시리얼 가림)</th><th>연결 방식</th><th>상태</th><th>제조사</th><th>모델</th><th>Android</th><th>보안 패치</th></tr>
+    {% for d in device.devices %}
+    <tr><td class="ev">{{ d.masked }}</td><td><span class="pill s5">{{ d.transport }}</span></td><td>{{ d.state }}</td>
+      <td>{{ d.manufacturer or '-' }}</td><td>{{ d.model or '-' }}</td><td>{{ d.android or '-' }}</td><td>{{ d.security_patch or '-' }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted">기기 정보는 조회 명령(getprop)으로만 읽습니다. 상태가 device가 아닌 기기는 조회하지 않습니다.</p>
+  {% endif %}
+</section>
+{% endblock %}

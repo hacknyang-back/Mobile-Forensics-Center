@@ -1,0 +1,84 @@
+{% macro counts(n) %}
+<div class="counts">
+  {% for s in STATUSES %}
+  <div class="count {{ status_class(s) }}"><div class="n">{{ n.counts[s] }}</div>{{ s }}</div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro finding(f) %}
+<div class="finding{{ ' test-ioc' if f.test_ioc }}">
+  <span class="pill {{ status_class(f.status) }}">{{ f.status }}</span> <span class="muted">{{ f.category }} · {{ f.id }}</span>
+  <h3>{{ f.title }}</h3>
+  <p>{{ f.detail }}</p>
+  {% if f.remediation %}<p><b>대응:</b> {{ f.remediation }}</p>{% endif %}
+  {% for e in f.evidence %}
+  <div class="ev">근거: [{{ e.source }}] {{ e.path }}{% if e.locator %} · {{ e.locator }}{% endif %}{% if e.value %} — {{ e.value }}{% endif %}</div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro section(title, items, empty) %}
+<section class="card">
+  <h2>{{ title }} ({{ items|length }})</h2>
+  {% for f in items %}{{ finding(f) }}{% else %}<p class="muted">{{ empty }}</p>{% endfor %}
+</section>
+{% endmacro %}
+
+{% macro body(n) %}
+{% set real = n.findings|rejectattr("test_ioc")|list %}
+{% set tests = n.findings|selectattr("test_ioc")|list %}
+{% set fails = real|selectattr("status", "in", ["검사 실패", "검사 미지원"])|list %}
+{% set manual = real|selectattr("status", "equalto", "수동 확인 필요")|list %}
+{% set rest = real|rejectattr("status", "in", ["검사 실패", "검사 미지원", "수동 확인 필요"])|list %}
+{{ section("시스템 설정 · 앱 · 권한", rest|selectattr("category", "in", ["시스템", "보안", "앱", "권한"])|list, "해당 항목 없음") }}
+{{ section("포렌식 분석과 IOC 결과", rest|selectattr("category", "equalto", "포렌식")|list, "해당 항목 없음") }}
+{{ section("수동 확인 항목", manual, "없음") }}
+{{ section("실패와 미지원 항목", fails, "없음 — 모든 검사 단계가 완료되었습니다") }}
+{% if tests %}{{ section("교육용 테스트 IOC 결과 (실제 탐지 아님)", tests, "") }}{% endif %}
+{{ section("무결성 정보", rest|selectattr("category", "equalto", "검사")|list, "무결성 기록 없음") }}
+{% endmacro %}
+
+{% macro verdict(n, link=None) %}
+{% set v = n.verdict %}
+{% if v %}
+<section class="card verdict v-{{ v.level }}" aria-label="요약 판정">
+  <div class="v-head">
+    <span class="v-icon" aria-hidden="true">{{ {"green": "✓", "orange": "!", "red": "‼"}[v.level] }}</span>
+    <div>
+      <div class="v-label">{{ v.label }}</div>
+      <p class="v-sentence">{{ v.sentence }}</p>
+    </div>
+  </div>
+  {% if v.actions %}
+  <h2>지금 할 일</h2>
+  <ol class="actions">
+    {% for a in v.actions %}
+    <li>
+      <span>{{ a.text }}</span>
+      <details class="how"><summary>방법 보기</summary>
+        <ol>{% for s in a.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+      </details>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if n.mode == "dry-run" %}<p class="notice">합성 픽스처로 만든 결과입니다. 실제 기기 검사 결과가 아닙니다.</p>{% endif %}
+  {% if n.device.emulator %}<p class="muted">에뮬레이터에서 실행한 검사입니다. 에뮬레이터·개발 빌드 때문에 생기는 경고는 이 판정에서 빼고 상세에만 표시했습니다.</p>{% endif %}
+  {% if link %}<p><a href="{{ link }}">결과 자세히 보기</a></p>{% endif %}
+</section>
+{% else %}
+<section class="card"><p>요약 판정을 만들지 못했습니다. 아래 상세 결과를 확인하세요.</p></section>
+{% endif %}
+{% endmacro %}
+
+{% macro engine_line(n) %}
+{% set e = n.engine_check %}
+<p class="engine-line{{ ' warn' if e and (not e.verified or e.ioc_stale) }}"><b>사용 엔진과 검증 상태:</b>
+  ADB {{ n.engines.adb or '?' }} · AndroidQF {{ n.engines.androidqf or '?' }} · MVT {{ n.engines.mvt or '?' }} —
+  {% if e is none %}검증 기록 없음(엔진 검증 기능 이전에 검사한 케이스)
+  {% elif e.verified %}모두 검증된 버전(engines.lock {{ e.lock_verified_at }})
+  {% else %}<b>미검증 버전: {{ e.unverified|join(', ') }}</b> — 검증된 버전과 결과가 다를 수 있습니다{% endif %}
+  {% if e is not none %}· IOC {{ e.ioc_updated or '갱신일 확인 불가' }}{% if e.ioc_indicators is not none %}(지표 {% if e.ioc_unique is not none %}고유 {{ e.ioc_unique }} / {% endif %}전체 {{ e.ioc_indicators }}개){% endif %}{% if e.ioc_stale %} <b>— 갱신 {{ e.ioc_age_days if e.ioc_age_days is not none else '?' }}일 경과, 최신 위협이 빠졌을 수 있음</b>{% endif %}{% endif %}
+</p>
+{% endmacro %}

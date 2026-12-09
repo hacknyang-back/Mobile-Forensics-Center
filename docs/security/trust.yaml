@@ -1,0 +1,25 @@
+# Trust Center 표시 데이터. 근거 문서: docs/security/verification.md, docs/versions.md.
+# 값을 바꿀 때는 verification.md를 먼저 갱신한다(tests/security/test_console.py가 도구·결과 문구 대조).
+updated: '2026-12-09'
+target: 커밋 5511b1b 기준 단계 4 보안 검증 + 3a27349 탐지 실증
+tests: {passed: 231, failed: 0, date: '2026-12-09'}
+checks:
+  - {area: 정적 분석(SAST), tool: Bandit, version: 1.9.4, date: '2026-12-09', result: 'HIGH·MEDIUM 0, LOW 6(오탐·수용)', ok: true, evidence: verification.md A-1}
+  - {area: 의존성 취약점(SCA), tool: pip-audit, version: 2.10.1, date: '2026-12-09', result: '의존성 49개 중 알려진 취약점 0', ok: true, evidence: verification.md A-2}
+  - {area: 비밀정보·원본 유출, tool: gitleaks, version: 8.30.1, date: '2026-12-09', result: 'Git 이력·작업 폴더 0건, 추적 원본 0', ok: true, evidence: verification.md A-3}
+  - {area: 웹 취약점(DAST), tool: ZAP, version: 2.17.1, date: '2026-12-09', result: '로그인 상태 URL 10개, 경고 0', ok: true, evidence: verification.md A-4}
+  - {area: 엔진 악성코드, tool: ClamAV, version: 1.5.4, date: '2026-12-09', result: '엔진·도구 파일 3008개, 감염 0', ok: true, evidence: verification.md A-5}
+  - {area: 외부 통신, tool: TShark, version: 3.6.2, date: '2026-12-09', result: '검사 중 외부 통신 0(검사 대상 기기 연결만)', ok: true, evidence: verification.md C절}
+  - {area: 프로세스 행위, tool: strace, version: apt, date: '2026-12-09', result: '외부 통신 2건 발견 → 수정 → 0, 기기 변경 명령 0', ok: true, evidence: verification.md C절}
+  - {area: 원본 무결성, tool: sha256sum + hashes.csv, version: '-', date: '2026-12-09', result: '매 검사 MVT 전후 일치, hashes.csv 불일치 0', ok: true, evidence: verification.md A-8}
+  - {area: 입력 검증, tool: pytest, version: '-', date: '2026-12-09', result: '명령 삽입·손상 입력·XSS·경로 이탈 테스트 통과', ok: true, evidence: verification.md B절}
+  - {area: 접근 통제, tool: pytest + ss/stat, version: '-', date: '2026-12-09', result: '127.0.0.1만, 토큰·Host·Origin·CSRF, 결과 파일 본인만', ok: true, evidence: verification.md A-10}
+detection:
+  - {id: TC-DET-01, name: 기준 상태, avd: PASS, device: 대기}
+  - {id: TC-DET-02, name: 신규 앱 탐지, avd: 대기, device: 대기}
+  - {id: TC-DET-03, name: 권한 변경 탐지, avd: 대기, device: 대기}
+  - {id: TC-DET-04, name: 테스트 IOC 양성·음성, avd: PASS, device: 대기}
+limits:
+  - 공기계(실기기) 검증 전입니다. 결과는 AVD(에뮬레이터)와 합성 자료 기준입니다.
+  - 외부 인증·외부 침투 테스트는 받지 않았습니다.
+  - 검사 결과는 감염되지 않았음을 보증하지 않습니다(IOC에 없는 위협은 찾지 못할 수 있음).

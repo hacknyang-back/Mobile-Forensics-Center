@@ -1,0 +1,10 @@
+[
+ {
+  "name": "com.example.synthetic",
+  "installer": "com.android.vending",
+  "system": false,
+  "disabled": false,
+  "uid": 10100,
+  "files": []
+ }
+]

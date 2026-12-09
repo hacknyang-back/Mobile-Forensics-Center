@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}탐지 규칙·IOC · HackNyang MFC{% endblock %}
+{% block body %}
+<h1 class="page">탐지 규칙·IOC</h1>
+<section class="card">
+  <h2>로드되는 IOC (MVT 기본 지표 폴더)</h2>
+  <p class="muted">{{ ioc.dir }} · 마지막 갱신 {{ ioc.updated or '확인 불가' }}{% if ioc.age_days is not none %}({{ ioc.age_days }}일 전){% endif %} · 지표 고유 {{ ioc.unique }}개 / 전체 {{ ioc.total }}개(고유 = MVT가 검사 시작 때 "Loaded a total of N unique indicators"로 알리는 수, 전체 = 파일에 든 지표 객체 수). 검사는 갱신 확인을 끄고 이 폴더를 그대로 씁니다(검사 중 외부 통신 없음).</p>
+  {% if ioc.stale %}<p class="notice"><b>IOC 갱신 후 {{ ioc.age_days if ioc.age_days is not none else '?' }}일이 지났습니다({{ ioc.stale_days }}일 기준).</b> 최신 위협 지표가 빠져 있을 수 있습니다. 갱신은 자동으로 하지 않습니다. 인터넷이 연결된 상태에서 직접 실행하세요: <code>mvt-android download-iocs</code></p>
+  {% else %}<p class="muted">갱신은 자동으로 하지 않습니다. 필요할 때 직접 실행: <code>mvt-android download-iocs</code></p>{% endif %}
+  {% if ioc.test_in_default %}<p class="notice">테스트 IOC 파일이 기본 지표 폴더에 있습니다: {{ ioc.test_in_default|join(', ') }} — 실제 검사에 함께 로드됩니다. 결과에는 [테스트 IOC]로 분리 표시되지만, 탐지 실증이 끝나면 옮기세요.</p>{% endif %}
+  <div class="scroll"><table>
+    <tr><th>캠페인</th><th>출처 기관</th><th>날짜</th><th>구분</th><th>지표(고유/전체)</th></tr>
+    {% for f in ioc.files %}
+    <tr><td><b>{{ f.campaign }}</b><br><span class="ev small">{{ f.name }}</span></td><td>{{ f.source }}</td>
+      <td>{{ f.date or '확인 불가' }}{% if f.date and not f.date_from_name %} <span class="muted">(지표 작성일)</span>{% endif %}</td>
+      <td>{% if f.test %}<span class="pill s7">테스트 IOC</span>{% else %}<span class="pill s5">실제 IOC</span>{% endif %}</td>
+      <td>{% if f.indicators is not none %}{{ f.unique }} / {{ f.indicators }}{% else %}확인 불가{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">IOC 파일이 없습니다. 검사 전에 mvt-android download-iocs가 필요합니다.</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted">테스트 IOC(파일 이름 {{ rules.test_prefix }}…)는 탐지 실증(TC-DET-04)에서 <code>--iocs</code>로만 넣고, 결과에서 실제 탐지와 분리됩니다.</p>
+</section>
+<section class="card">
+  <h2>분석 규칙 (읽기 전용)</h2>
+  <p class="muted">rules/analysis.yaml · 버전 {{ rules.version }} · MVT 규칙 {{ rules.mvt_rules }}개 · 설정 규칙 {{ rules.settings }}개 · 할 일 규칙 {{ rules.actions }}개. 이 화면에서는 고칠 수 없습니다(Git으로 관리).</p>
+  <details><summary>전체 보기</summary><pre class="code">{{ rules.text }}</pre></details>
+</section>
+{% endblock %}

@@ -1,0 +1,188 @@
+# HackNyang MFC 검증된 엔진 (02 문서 11.1). `hacknyang engines verify`가 회귀 시험 통과 시에만 갱신한다.
+# 손으로 바꾸지 않는다. docs/versions.md와 같은 값이어야 한다(tests가 대조).
+verified_at: '2026-12-09'
+evidence: 'engines verify: 골든 20261209-072417-37794e → 회귀 20261209-084522-7fdf63'
+engines:
+  adb:
+    version: 37.0.3-16887417
+    sha256: 7c8042370cb04ad0f6ead179174d8cc52f119ffbcafdefe6db9a4db49b731f95
+  androidqf:
+    version: 1.8.3
+    sha256: 59e6071fd41c4cee71f31f9a179ac3ebf9e783cece8422d89a73452335369ebe
+  mvt:
+    version: 2026.11.30
+    sha256: 09d3ec0a1807dd97832f703a806d03b8e40352c2265b54a12cc05b51e1819d0f
+    packages:
+      _interpreter:
+        version: 3.12.16
+        record_sha256: 4a1fe4df3f608f79f79d2f18693ba4440eca4998cf9806b480e48c84a6fc5b6d
+      annotated-types:
+        version: 0.8.0
+        record_sha256: 8191d3aa1ac93480688819b4db2385606219a3f7a453b85e086646134ded4f96
+        wheel: annotated_types-0.8.0-py3-none-any.whl
+        wheel_sha256: f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0
+      appdirs:
+        version: 1.4.4
+        record_sha256: eef93bd7b8b1297bcd85e60ea54a77cbc68fa8bb7562df521c5dc3dcc7268da4
+        wheel: appdirs-1.4.4-py2.py3-none-any.whl
+        wheel_sha256: a841dacd6b99318a741b166adb07e19ee71a274450e68237b4650ca1055ab128
+      betterproto2:
+        version: 0.10.0
+        record_sha256: 33275e2c5180784ffe2c89c60e34abb88fcb4e9128652929f251011b615ac3cf
+        wheel: betterproto2-0.10.0-py3-none-any.whl
+        wheel_sha256: be80a0cb1aee34f1b5e424db43884bde659ce1dbc323676aa0d47930e70a898b
+      certifi:
+        version: 2026.11.20
+        record_sha256: fbcdea6ad41d5b47929700292094404e208ffc707b7f59d318e9a1cdcfb0c0d0
+        wheel: certifi-2026.11.20-py3-none-any.whl
+        wheel_sha256: 7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
+      cffi:
+        version: 2.1.1
+        record_sha256: 7dfae2410999a057aac06f8a5d974b571b60f9d56540bae9382547a66edf540c
+        wheel: cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        wheel_sha256: c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf
+      charset-normalizer:
+        version: 3.5.3
+        record_sha256: 53f43c483ddfde323f11d7e1671590f35899ec3b47f3acbdf2ceb704f466f5c4
+        wheel: charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
+        wheel_sha256: e5e4785d8a0adeadfbdf75f4efc357911842674651cbafd7e97f69b11ec3cbc6
+      click:
+        version: 8.4.2
+        record_sha256: f14e3990f101ef4a1dd09903eb3f859f233ec1d9bd9a00e4470f207568804d12
+        wheel: click-8.4.2-py3-none-any.whl
+        wheel_sha256: e6f9f66136c816745b9d65817da91d61d957fb16e02e4dcd0552553c5a197b76
+      cryptography:
+        version: 50.0.0
+        record_sha256: d652ae1934eb5e602af17c8beb37942362e320d7a61a7916bbbf39140a6ded3b
+        wheel: cryptography-50.0.0-cp311-abi3-manylinux_2_34_x86_64.whl
+        wheel_sha256: 82148ec5bddac30b51a5b3c1945075f896fa022cb93f8e4a01e9f6ee95292c5f
+      idna:
+        version: '3.21'
+        record_sha256: 96fdde04d5d7a0292b9f04e5688fd7f830130bda92f8fa7794c0f37ced2c2a2f
+        wheel: idna-3.21-py3-none-any.whl
+        wheel_sha256: 387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7
+      iphone-backup-decrypt:
+        version: 0.10.0
+        record_sha256: 9e215c2f189d7940f74c3b2d52ba825161b5f60135a64d2f75afa9cfe106d4e5
+        wheel: iphone_backup_decrypt-0.10.0-py3-none-any.whl
+        wheel_sha256: 1ac4345a07b104a3eacab20932b8621cd1e0164e0f03d913e66eed6ea5ee173e
+      markdown-it-py:
+        version: 4.3.0
+        record_sha256: 0ab4fdd9baa9eb7fc3064dc839e908b5a536a779cb97a58dfcec65f088dc3682
+        wheel: markdown_it_py-4.3.0-py3-none-any.whl
+        wheel_sha256: 7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa
+      mdurl:
+        version: 0.1.2
+        record_sha256: 9a1b05128e711beabd7684e116fcf408ce8cff7ef10e7e8b359b248924fe529c
+        wheel: mdurl-0.1.2-py3-none-any.whl
+        wheel_sha256: 84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8
+      mvt:
+        version: 2026.11.30
+        record_sha256: 163245d1e5e6f86ad2ef64c6fa00d219f8ca106d9b0272499e8306afdd229c55
+        wheel: mvt-2026.11.30-py3-none-any.whl
+        wheel_sha256: bfe3fea4de5c1ea371d86a471fe090a5b60e48e5d16e0e007ed6202233320881
+      nskeyedunarchiver:
+        version: 1.5.2
+        record_sha256: 7808c9f748ab9f0465319715163a7f56c9737ab3a77ad73aefab42d632b5a8e7
+        wheel: nskeyedunarchiver-1.5.2-py3-none-any.whl
+        wheel_sha256: 0e52044d137e01e15ab2b18a8f76ed14b2c3555da61190f4679e52892a37cfa0
+      packaging:
+        version: '26.3'
+        record_sha256: 1b8655965b0d83e9a067fd7f84b977bd1e117e0fb9f2874b2572781bdc9e2147
+        wheel: packaging-26.3-py3-none-any.whl
+        wheel_sha256: d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c
+      pyahocorasick:
+        version: 2.3.1
+        record_sha256: 68c6ed59e9edcf377a7f54f5b53673ec1090e58d59e64ef7eee43741af7449d9
+        wheel: pyahocorasick-2.3.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        wheel_sha256: 9ec1d3465f25a5063c7eaa85ecb106cbe256064669c754e0b13b2483cf613a98
+      pycparser:
+        version: '3.12'
+        record_sha256: 82e22bb4a55fcfb3e999c69dcbf31cadd864bfdb818b530dbef6e4d9528bb1f7
+        wheel: pycparser-3.12-py3-none-any.whl
+        wheel_sha256: a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+      pycryptodome:
+        version: 4.7.0
+        record_sha256: 6d4f64935258e3086485b475919b72c52a97fc987fe517c93ad5544a76c6c40c
+        wheel: pycryptodome-4.7.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        wheel_sha256: 54148a0ff83d0996fcff857f7889c8b33f7d702d96eab10ec2bc503875297f4b
+      pydantic:
+        version: 2.13.4
+        record_sha256: d0cbe0f34b294885175920bc8f2ece0b3ed6d9874347dc9cfb2caf4931329272
+        wheel: pydantic-2.13.4-py3-none-any.whl
+        wheel_sha256: 45a282cde31d808236fd7ea9d919b128653c8b38b393d1c4ab335c62924d9aba
+      pydantic-core:
+        version: 2.46.4
+        record_sha256: 3e55a95c4577dcb5dfd08cb8740db06dad7117273dd4885c090413888e606fc0
+        wheel: pydantic_core-2.46.4-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+        wheel_sha256: 926c9541b14b12b1681dca8a0b75feb510b06c6341b70a8e500c2fdcff837cce
+      pydantic-settings:
+        version: 2.15.0
+        record_sha256: 5572a2e2cf981af8f9fc9e507dca3e957a2e398b5150cc01bfc0e673909d7aa3
+        wheel: pydantic_settings-2.15.0-py3-none-any.whl
+        wheel_sha256: 0ba092c291c94baceb5eff768aa0d56400a457585bc0175925a5a5510303da42
+      pygments:
+        version: 2.21.0
+        record_sha256: 3638754a3be5d9666426dad1813566bac3cc8705bfab2c3324e7e753285d7cb3
+        wheel: pygments-2.21.0-py3-none-any.whl
+        wheel_sha256: 2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9
+      python-dateutil:
+        version: 2.9.0.post0
+        record_sha256: e15e868a50b9c4e71df17b31369843617780146ac5adb1bbfdcced0ebe501824
+        wheel: python_dateutil-2.9.0.post0-py2.py3-none-any.whl
+        wheel_sha256: a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427
+      python-dotenv:
+        version: 1.2.4
+        record_sha256: 1fa166012cceaff77ed3473d94b7519afc40fee08f284eeeed9e965557effca6
+        wheel: python_dotenv-1.2.4-py3-none-any.whl
+        wheel_sha256: 42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc
+      pyyaml:
+        version: 6.0.4
+        record_sha256: 8c0fc52c9502b7078ab07adf9a293d983a466628f973a1305c0e87baa6a06601
+        wheel: pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+        wheel_sha256: 93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0
+      requests:
+        version: 2.34.2
+        record_sha256: fc8c5216d0e865d815bd04cc240b5adc5d56f6c3dbe9aef3b4ea3b83d735bdfe
+        wheel: requests-2.34.2-py3-none-any.whl
+        wheel_sha256: 2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0
+      rich:
+        version: 15.0.0
+        record_sha256: 1b725253b1bd316b53169a3a0b35d03d6c81bad9009ddae73d8645fb3cd3f292
+        wheel: rich-15.0.0-py3-none-any.whl
+        wheel_sha256: 33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb
+      simplejson:
+        version: 4.1.1
+        record_sha256: f6d657d2600bf95847b5e0a3baa720d07b0052afbb3e6a0d972ba1a4de65bfaf
+        wheel: simplejson-4.1.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
+        wheel_sha256: 45ec18e337fec538b7e902d489505c450b2454653d1290f3f50385e6fd8aa607
+      six:
+        version: 1.17.0
+        record_sha256: d16e50f347969b1e1919fb0c88bac4b9c644f5305bcfcfb00f72b646dbd4065d
+        wheel: six-1.17.0-py2.py3-none-any.whl
+        wheel_sha256: 4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274
+      tld:
+        version: 0.13.2
+        record_sha256: 994683d4f458995332ca3888176d45c2ee90878d1f7e3a9060c6192a9431e917
+        wheel: tld-0.13.2-py2.py3-none-any.whl
+        wheel_sha256: 9b8fdbdb880e7ba65b216a4937f2c94c49a7226723783d5838fc958ac76f4e0c
+      typing-extensions:
+        version: 4.16.0
+        record_sha256: 9e07fea845cac76293d927afa7157a14ecba39b318bc8af236b8de530b7656c1
+        wheel: typing_extensions-4.16.0-py3-none-any.whl
+        wheel_sha256: 481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+      typing-inspection:
+        version: 0.4.5
+        record_sha256: 8fdad294a7b5fa8c5e09bf85e4f22f9b3e140611b46e8a4d71d551cffde6e0fb
+        wheel: typing_inspection-0.4.5-py3-none-any.whl
+        wheel_sha256: bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39
+      tzdata:
+        version: '2026.3'
+        record_sha256: 031878bab19ea0c4ce5d227eaa31da6573fb1b3764b1b906c4a7f7e5aae085e0
+        wheel: tzdata-2026.3-py2.py3-none-any.whl
+        wheel_sha256: dc096730c87af6cab1b171c9d532be840741ff5d459015e7f6947bd7d7e54931
+      urllib3:
+        version: 2.8.0
+        record_sha256: 1753d325c8936a612ecdc947e686ade56b21f591fbb7518330cb0f2f7619c330
+        wheel: urllib3-2.8.0-py3-none-any.whl
+        wheel_sha256: 0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3

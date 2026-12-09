@@ -1,0 +1,347 @@
+"""127.0.0.1 대시보드 (01 문서 13.4, 19장). 세션 토큰 쿠키, Host 검증, POST Origin 검증, CORS 없음.
+검사 시작은 고정 인자로만 `hacknyang scan`을 실행한다(사용자 입력을 명령·경로로 쓰지 않음).
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import re
+import secrets
+import subprocess
+import sys
+import threading
+from pathlib import Path
+from urllib.parse import parse_qs
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from jinja2 import Environment, PackageLoader
+
+from . import analyze, console
+from . import case as casemod
+from . import compare as comparemod
+from . import engines
+from . import trust as trustmod
+from .models import STATUSES, Normalized
+from .scan import CONSENT_TEXT
+
+STATIC = Path(__file__).parent / "static"
+COOKIE = "hn_session"
+CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; "
+       "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+REPORT_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+EVIDENCE_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+SCAN_TIMEOUT = 3600 + 1800 + 900  # androidqf + mvt 기본 timeout + 여유
+ENGINE_ROLE = {"adb": "ADB — Google 공식 Android 도구", "androidqf": "AndroidQF — MVT 프로젝트 수집 도구",
+               "mvt": "MVT — 모바일 침해 흔적 분석 도구"}
+
+env = Environment(loader=PackageLoader("hacknyang", "templates"), autoescape=True)  # 13.5
+env.globals.update(STATUSES=STATUSES, status_class=lambda s: f"s{STATUSES.index(s)}", ENGINE_ROLE=ENGINE_ROLE)
+NAV = [("/", "overview", "개요"), ("/devices", "devices", "기기"), ("/new", "new", "새 검사"),
+       ("/cases", "cases", "검사 기록"), ("/reports", "reports", "보고서"), ("/rules", "rules", "탐지 규칙·IOC"),
+       ("/engines", "engines", "엔진"), ("/trust", "trust", "Trust Center"), ("/audit", "audit", "감사 로그")]
+LEVELS = {"green": "알려진 위협 없음", "orange": "확인할 것 있음", "red": "즉시 조치 필요", "none": "분석 결과 없음"}
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+env.globals.update(NAV=NAV, LEVELS=LEVELS, MODE_LABEL=console.MODE_LABEL)
+
+
+class ScanJob:
+    """동시에 하나만. ADB와 AndroidQF를 병렬로 돌리지 않기 위해 검사 중에는 기기 조회도 하지 않는다."""
+
+    def __init__(self, on_case=None):
+        self.on_case = on_case  # 검사가 케이스 ID를 알리면 한 번 호출(감사 로그). 알리지 못하고 끝나면 None으로 호출
+        self.lock = threading.Lock()
+        self.proc: subprocess.Popen | None = None
+        self.lines: list[str] = []
+        self.exit: int | None = None
+
+    @property
+    def running(self) -> bool:
+        return self.proc is not None and self.exit is None
+
+    def start(self, args: list[str]) -> bool:
+        with self.lock:
+            if self.running:
+                return False
+            self.lines, self.exit = [], None
+            self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                         stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+        threading.Thread(target=self._pump, daemon=True).start()
+        return True
+
+    def _pump(self):
+        p = self.proc
+        timer = threading.Timer(SCAN_TIMEOUT, p.kill)
+        timer.start()
+        told = False
+        for ln in p.stdout:
+            self.lines.append(ln.rstrip()[:300])
+            if not told and self.on_case and self.case_id():
+                told = True
+                self.on_case(self.case_id())
+        self.exit = p.wait()
+        timer.cancel()
+        if not told and self.on_case:
+            self.on_case(None)
+
+    def case_id(self) -> str | None:
+        for ln in self.lines:
+            if ln.startswith("HackNyang MFC — 케이스 "):
+                cid = ln.rsplit(" ", 1)[-1]
+                return cid if casemod.CASE_ID_RE.fullmatch(cid) else None
+        return None
+
+
+def load_normalized(case: Path) -> Normalized | None:
+    p = casemod.safe_join(case, "report", "normalized.json")
+    if not p.is_file() or p.stat().st_size > engines.MAX_JSON:
+        return None
+    try:
+        return Normalized.model_validate_json(p.read_bytes())
+    except ValueError:
+        return None
+
+
+def list_cases(root: Path, limit: int = 200) -> list[dict]:
+    out = []
+    for p in sorted(root.iterdir(), reverse=True) if root.is_dir() else []:
+        if casemod.CASE_ID_RE.fullmatch(p.name) and p.is_dir():
+            n = load_normalized(p)
+            out.append({"id": p.name, "overall": n.overall if n else "분석 결과 없음", "mode": n.mode if n else "",
+                        "label": n.verdict.label if n and n.verdict else "-", "analyzed": n is not None,
+                        "level": n.verdict.level if n and n.verdict else None, "time": console.case_time(p.name),
+                        "report_saved": casemod.safe_join(p, "report", "report.html").is_file(),
+                        "counts": {k: v for k, v in n.counts.items() if v} if n else {}})
+    return out[:limit]
+
+
+def device_status(connect: str | None, props: bool = False) -> dict:
+    """연결 방식은 adb devices -l의 실제 연결로 판단(예전: serve --connect 여부로 표시하던 버그)."""
+    return console.devices(connect, props)
+
+
+def render_report(n: Normalized) -> str:
+    css = (STATIC / "app.css").read_text("utf-8")
+    logo = base64.b64encode((STATIC / "sentinel-mark.png").read_bytes()).decode()
+    return env.get_template("report.html").render(n=n, css=css, logo=logo, csp=REPORT_CSP)
+
+
+def create_app(root: Path, port: int, token: str, connect: str | None = None) -> FastAPI:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    job = ScanJob(on_case=lambda cid: console.audit(root, "scan_start", cid))
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    origins = {f"http://{h}" for h in hosts}
+    # 폼 CSRF 토큰: 세션 토큰에서 파생(쿠키 값 자체를 HTML에 넣지 않음)
+    csrf = hmac.new(token.encode(), b"hacknyang-csrf", hashlib.sha256).hexdigest()
+
+    async def form_of(request: Request) -> dict[str, list[str]] | None:
+        """POST 본문 → 폼. CSRF 토큰이 맞지 않으면 None. 모든 POST 라우트가 호출한다."""
+        form = parse_qs((await request.body()).decode("utf-8", "replace")[:2000])
+        sent = form.get("csrf", [""])[0]
+        return form if hmac.compare_digest(sent, csrf) else None
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        if request.headers.get("host") not in hosts:  # DNS rebinding
+            return Response("bad host", status_code=400)
+        if request.method not in ("GET", "POST"):
+            return Response("method not allowed", status_code=405)
+        if request.method == "POST":  # CSRF 1차: Origin. 2차: 각 라우트의 폼 CSRF 토큰(form_of)
+            origin = request.headers.get("origin")
+            # 브라우저는 Referrer-Policy가 no-referrer면 폼 POST에 "Origin: null"을 보낸다(Fetch 표준).
+            # null/누락은 Sec-Fetch-Site: same-origin일 때만 통과시키고, 이 경우도 CSRF 토큰이 필수다.
+            same_site = request.headers.get("sec-fetch-site") == "same-origin"
+            if origin not in origins and not (origin in (None, "null") and same_site):
+                return Response("bad origin", status_code=403)
+        if request.url.path == "/" and "token" in request.query_params:
+            if not secrets.compare_digest(request.query_params["token"], token):
+                return Response("invalid token", status_code=403)
+            resp = RedirectResponse("/", status_code=303)
+            resp.set_cookie(COOKIE, token, httponly=True, samesite="strict", path="/")
+        elif not secrets.compare_digest(request.cookies.get(COOKIE, ""), token):
+            return Response("시작 시 터미널에 표시된 주소로 접속하세요", status_code=401)
+        else:
+            resp = await call_next(request)
+        resp.headers.setdefault("Content-Security-Policy", CSP)  # 보고서·증거는 라우트가 정한 더 좁은 CSP 유지
+        resp.headers.update({"X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
+                             "Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+        return resp
+
+    def page(name: str, **kw) -> HTMLResponse:
+        return HTMLResponse(env.get_template(name).render(csrf=csrf, **kw))
+
+    def case_or_404(case_id: str) -> Path | None:
+        try:
+            p = casemod.resolve_case(root, case_id)
+        except ValueError:
+            return None
+        return p if p.is_dir() else None
+
+    engine_cache = console.Cached(console.engine_status)
+    idle = {"ok": None, "text": "검사 중에는 기기를 조회하지 않습니다(ADB·AndroidQF 병렬 금지)", "devices": [], "target": None}
+
+    def nav_page(name: str, nav: str, **kw) -> HTMLResponse:
+        return page(name, nav=nav, running=job.running, **kw)
+
+    @app.get("/")
+    def index():
+        dev = idle if job.running else device_status(connect)
+        cases = [c for c in list_cases(root) if c["mode"] in ("device", "")]  # 검증용 복사본·합성은 통계 제외
+        analyzed = [c for c in cases if c["analyzed"]]
+        latest = load_normalized(casemod.resolve_case(root, analyzed[0]["id"])) if analyzed else None
+        eng = engine_cache.get()
+        return nav_page("overview.html", "overview", device=dev, cases=cases[:5], latest=latest,
+                        total=len(cases), last=cases[0]["time"] if cases else None,
+                        ioc=console.ioc_status(), eng=eng, trend=console.trend(cases))
+
+    @app.get("/new")
+    def new_scan():
+        dev = idle if job.running else device_status(connect)
+        return nav_page("new.html", "new", device=dev, consent=CONSENT_TEXT)
+
+    @app.get("/devices")
+    def devices_page():
+        dev = idle if job.running else device_status(connect, props=True)
+        return nav_page("devices.html", "devices", device=dev, connect_mode="네트워크 ADB 연결 사용(--connect)" if connect
+                        else "--connect 없음(USB 또는 이미 연결된 기기)")
+
+    @app.get("/cases")
+    def history(verdict: str = "", date_from: str = "", date_to: str = ""):
+        bad = (verdict and verdict not in LEVELS) or any(d and not DATE_RE.fullmatch(d) for d in (date_from, date_to))
+        if bad:
+            return Response("bad filter", status_code=400)
+        cases = list_cases(root)
+        shown = console.filter_cases(cases, verdict or None, date_from or None, date_to or None)
+        return nav_page("cases.html", "cases", cases=shown, total=len(cases),
+                        f={"verdict": verdict, "date_from": date_from, "date_to": date_to})
+
+    @app.get("/cases/compare")
+    def compare_cases(a: str = "", b: str = ""):
+        ca, cb = case_or_404(a), case_or_404(b)
+        if ca is None or cb is None or a == b:
+            return Response("두 개의 서로 다른 케이스를 고르세요", status_code=400)
+        return nav_page("compare.html", "cases", a=a, b=b, r=comparemod.compare(ca, cb))
+
+    @app.get("/reports")
+    def reports():
+        return nav_page("reports.html", "reports", cases=[c for c in list_cases(root) if c["analyzed"]])
+
+    @app.get("/rules")
+    def rules():
+        return nav_page("rules.html", "rules", ioc=console.ioc_status(), rules=console.rules_view())
+
+    @app.get("/engines")
+    def engines_page():
+        return nav_page("engines.html", "engines", eng=engine_cache.get())
+
+    @app.get("/trust")
+    def trust_page():
+        return nav_page("trust.html", "trust", t=console.trust(), eng=engine_cache.get(), ioc=console.ioc_status())
+
+    @app.get("/trust/evidence/{name}")
+    def trust_evidence(name: str):
+        """trust.yaml에 기록된 가린 증거만(파일 이름 allowlist·해시 일치·가리지 못한 값 없음). HTML은 sandbox CSP."""
+        found = trustmod.evidence_file(name)
+        if found is None:
+            return Response("not found", status_code=404)
+        path, text = found
+        if path.suffix == ".html":
+            resp = HTMLResponse(text)
+            resp.headers["Content-Security-Policy"] = EVIDENCE_CSP
+            return resp
+        return Response(text, media_type="text/plain; charset=utf-8")
+
+    @app.get("/audit")
+    def audit_page():
+        return nav_page("audit.html", "audit", rows=console.read_audit(root))
+
+    @app.post("/scan")
+    async def start_scan(request: Request):
+        form = await form_of(request)
+        if form is None:
+            return Response("bad csrf token", status_code=403)
+        if form.get("consent") != ["yes"]:
+            return page("message.html", title="동의가 필요합니다", text="동의 항목을 확인해야 검사를 시작합니다.")
+        console.audit(root, "consent")
+        args = [sys.executable, "-m", "hacknyang.scan", "scan", "--consent", "--cases-root", str(root)]
+        if connect:
+            args += ["--connect", connect]
+        if not job.start(args):
+            console.audit(root, "scan_refused")
+            return page("message.html", title="이미 검사 중입니다", text="진행 중인 검사가 끝난 뒤 다시 시작하세요.")
+        return RedirectResponse("/progress", status_code=303)
+
+    @app.get("/progress")
+    def progress():
+        return page("progress.html")
+
+    @app.get("/api/status")
+    def status():
+        return JSONResponse({"running": job.running, "exit": job.exit, "lines": job.lines[-40:],
+                             "case_id": job.case_id()})
+
+    @app.get("/cases/{case_id}")
+    def show_case(case_id: str):
+        case = case_or_404(case_id)
+        n = load_normalized(case) if case else None
+        if n is None:
+            return page("message.html", title="분석 결과 없음",
+                        text="이 케이스는 아직 분석되지 않았습니다(예전 버전으로 검사한 케이스).",
+                        analyze_id=case_id if case else None)
+        return page("case.html", n=n)
+
+    @app.post("/cases/{case_id}/analyze")
+    async def run_analyze(case_id: str, request: Request):
+        """기존 케이스 재분석: 고정 코드(analyze)만 실행, 입력은 검증된 케이스 ID뿐."""
+        if await form_of(request) is None:
+            return Response("bad csrf token", status_code=403)
+        case = case_or_404(case_id)
+        if case is None:
+            return Response("not found", status_code=404)
+        if job.running and job.case_id() == case_id:
+            return page("message.html", title="검사 중", text="검사가 끝난 뒤 결과가 자동으로 분석됩니다.")
+        analyze.write(case, analyze.analyze(case))
+        console.audit(root, "analyze", case_id)
+        return RedirectResponse(f"/cases/{case_id}", status_code=303)
+
+    @app.get("/cases/{case_id}/report")
+    def view_report(case_id: str):
+        case = case_or_404(case_id)
+        n = load_normalized(case) if case else None
+        if n is None:
+            return Response("not found", status_code=404)
+        resp = HTMLResponse(render_report(n))
+        resp.headers["Content-Security-Policy"] = REPORT_CSP
+        return resp
+
+    @app.post("/cases/{case_id}/report")
+    async def save_report(case_id: str, request: Request):
+        if await form_of(request) is None:
+            return Response("bad csrf token", status_code=403)
+        case = case_or_404(case_id)
+        n = load_normalized(case) if case else None
+        if n is None:
+            return Response("not found", status_code=404)
+        out = casemod.safe_join(case, "report", "report.html")
+        out.unlink(missing_ok=True)
+        casemod.write_private(out, render_report(n).encode())
+        console.audit(root, "report_save", n.case_id)
+        return page("message.html", title="보고서 저장됨", text=f"케이스 {n.case_id}의 report/report.html에 저장했습니다.",
+                    back=f"/cases/{n.case_id}")
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    return app
+
+
+def serve(root: Path, port: int, connect: str | None) -> int:
+    import uvicorn
+    token = secrets.token_urlsafe(32)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    print(f"HackNyang MFC 대시보드: http://127.0.0.1:{port}/?token={token}\n(이 주소는 이 세션에서만 유효합니다. Ctrl+C로 종료)",
+          flush=True)
+    uvicorn.run(create_app(root, port, token, connect), host="127.0.0.1", port=port,
+                access_log=False, log_level="warning")  # 접근 로그에 토큰 URL이 남지 않게
+    return 0

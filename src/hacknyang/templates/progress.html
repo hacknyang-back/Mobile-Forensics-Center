@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}검사 진행 — HackNyang MFC{% endblock %}
+{% block body %}
+<h1 class="page">검사 진행</h1>
+<section class="card">
+  <p id="state" role="status" aria-live="polite">상태 확인 중…</p>
+  <ol class="steps" id="steps">
+    <li data-key="[엔진]"><b>검사 도구 확인</b><span>ADB·AndroidQF·MVT가 검증된 버전인지, IOC가 최신인지 확인합니다.</span></li>
+    <li data-key="[기기]"><b>기기 연결 확인</b><span>기기가 1대 연결되어 있고 USB 디버깅이 허용됐는지 봅니다.</span></li>
+    <li data-key="[ADB"><b>설정·앱 읽기 (ADB)</b><span>보안 패치, 설치 앱, 접근성·알림 권한 같은 설정을 읽기만 합니다. 기기를 바꾸지 않습니다.</span></li>
+    <li data-key="[AndroidQF"><b>포렌식 자료 수집 (AndroidQF)</b><span>기기에서 수집 프로그램을 잠시 실행해 시스템 기록을 모읍니다. 몇 분 걸리며, 끝나면 수집 프로그램을 지웁니다.</span></li>
+    <li data-key="[무결성]"><b>원본 잠금</b><span>모은 자료의 지문(SHA-256)을 기록하고 읽기 전용으로 잠가 이후 변조를 알아챌 수 있게 합니다.</span></li>
+    <li data-key="[MVT"><b>침해 흔적 대조 (MVT)</b><span>알려진 스파이웨어·스토커웨어 지표(IOC)와 비교합니다. 인터넷에 접속하지 않습니다.</span></li>
+    <li data-key="[HackNyang"><b>결과 정리</b><span>HackNyang이 결과를 쉬운 말과 할 일로 정리합니다.</span></li>
+  </ol>
+  <details><summary>자세한 기록 보기</summary><div id="log" aria-label="진행 기록"></div></details>
+  <p id="done" hidden><a id="result" class="btn" href="/">결과 보기</a></p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/progress.js"></script>{% endblock %}

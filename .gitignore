@@ -1,0 +1,29 @@
+# 수집 원본 및 결과 (저장소 밖에 두지만 실수 방지) — 01 문서 7.2
+*.zip
+*.zip.age
+*.ab
+*.pcap
+*.pcapng
+cases/
+acquisition/
+mvt-results/
+reports/output/
+*.sqlite
+*.db
+key.txt
+*.key
+.env
+.env.*
+!tests/fixtures/**
+
+# Python/uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 릴리스 산출물(scripts/release.py)
+dist/
+
+# 이 PC 전용 값(실제 IP 등) — Claude Code가 자동으로 읽는 로컬 지침
+CLAUDE.local.md

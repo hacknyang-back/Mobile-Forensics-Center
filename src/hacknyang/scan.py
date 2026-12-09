@@ -1,0 +1,391 @@
+"""`hacknyang scan` — 기기 확인 → 동의 → 케이스 → ADB → kill-server → AndroidQF → 무결성 → MVT → summary.json
+(01 문서 8장 데이터 흐름, 21장 Phase 2). 재시도 없이 실패는 기록하고, 터미널과 summary.json에는 비식별 요약만 낸다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import errno
+import json
+import re
+import shutil
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import analyze
+from . import case as casemod
+from . import enginelock, engines
+from .androidqf import build_args, run_androidqf
+
+CONSENT_TEXT = (
+    "HackNyang MFC 검사 동의\n"
+    "- 목적: 이 기기의 보안 설정·권한·침해 흔적 점검\n"
+    "- 수집: ADB 조회 결과, AndroidQF 수집 자료(백업·APK 사본 제외), MVT 분석 결과\n"
+    "- 기기 영향: AndroidQF collector가 기기 임시 디렉터리에서 일시 실행됨\n"
+    "- 저장: 이 PC의 ~/HackNyangLab/cases/ (외부 전송 없음)\n"
+    "- 데이터 소유자 본인 또는 소유자의 명시적 동의가 있어야 함(MVT License 1.1)\n"
+)
+FIXTURE_ADB_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,80}\.txt$")
+MAX_PACKAGE_DUMPS = 300
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Run:
+    """한 번의 검사 상태와 비식별 기록."""
+
+    def __init__(self, case_id: str, case: Path, secrets: list[str], quiet: bool):
+        self.case_id, self.case, self.secrets, self.quiet = case_id, case, secrets, quiet
+        self.stages: dict[str, dict] = {}
+        self.cmdlog = casemod.safe_join(case, "commands.jsonl")
+
+    def say(self, msg: str) -> None:
+        if not self.quiet:
+            print(msg, flush=True)
+
+    def log_cmd(self, stage: str, cmd: engines.Cmd) -> None:
+        """실행 명령 기록(01 문서 13.1): 시리얼 마스킹, 경로는 <case>/~ 로 축약."""
+        def clean(s: str) -> str:
+            s = s.replace(str(self.case), "<case>").replace(str(Path.home()), "~")
+            return engines.mask(s, self.secrets)
+        rec = {"stage": stage, "args": [clean(a) for a in cmd.args], "rc": cmd.rc,
+               "duration_s": cmd.duration_s, "timed_out": cmd.timed_out, "stderr": clean(cmd.err)}
+        with open(self.cmdlog, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    def stage(self, name: str, status: str, **info) -> dict:
+        self.stages[name] = {"status": status, **info}
+        return self.stages[name]
+
+
+# ---------------------------------------------------------------- 단계
+
+def stage_adb(r: Run, adb: engines.Adb, suffix: str = "") -> dict:
+    out_dir = casemod.safe_join(r.case, "adb")
+    failed, empty = [], []
+    third = []
+    names = list(engines.ADB_QUERIES) if not suffix else ["tmp_listing"]
+    for name in names:
+        cmd = adb.query(name)
+        r.log_cmd("adb", cmd)
+        casemod.write_private(casemod.safe_join(out_dir, f"{name}{suffix}.txt"), cmd.out)
+        if not cmd.ok:
+            failed.append(name)
+        elif not cmd.out.strip():
+            empty.append(name)  # 빈 출력은 정상으로 단정하지 않고 분석 단계에서 해석
+        if name == "packages_third_party" and cmd.ok:
+            third = engines.third_party_packages(cmd.out)
+    dumps = 0
+    if not suffix and third:
+        pkg_dir = casemod.safe_join(out_dir, "packages")
+        pkg_dir.mkdir(mode=0o700)
+        index = []
+        for i, pkg in enumerate(third[:MAX_PACKAGE_DUMPS]):
+            cmd = adb.package_dump(pkg)
+            # 명령 기록에는 기기에서 온 패키지명 대신 색인 번호(원문은 케이스 내부 index.tsv에만)
+            r.log_cmd("adb", engines.Cmd([*cmd.args[:-1], f"<pkg:{i:04d}>"], cmd.rc, b"", cmd.err,
+                                         cmd.duration_s, cmd.timed_out))
+            # 기기에서 온 이름을 파일명으로 쓰지 않는다(13.2) → 번호 파일 + 색인
+            casemod.write_private(casemod.safe_join(pkg_dir, f"{i:04d}.txt"), cmd.out)
+            index.append(f"{i:04d}\t{pkg}\t{cmd.rc}\n")
+            dumps += cmd.ok
+            if not cmd.ok:
+                failed.append("package_dump")
+        casemod.write_private(casemod.safe_join(pkg_dir, "index.tsv"), "".join(index).encode())
+    status = "ok" if not failed else ("failed" if len(failed) >= len(names) else "partial")
+    return {"status": status, "queries": len(names), "failed": sorted(set(failed)), "empty": empty,
+            "third_party_packages": len(third), "package_dumps": dumps,
+            "package_dumps_capped": len(third) > MAX_PACKAGE_DUMPS}
+
+
+def copy_fixture(r: Run, fixture: Path) -> tuple[dict, dict]:
+    """--dry-run: 합성 픽스처의 adb/·acquisition/을 케이스로 복사(기기·ADB·AndroidQF 미실행)."""
+    adb_src, acq_src = fixture / "adb", fixture / "acquisition"
+    n = 0
+    for p in sorted(adb_src.glob("*.txt")) if adb_src.is_dir() else []:
+        if p.is_file() and not p.is_symlink() and FIXTURE_ADB_NAME.fullmatch(p.name):
+            casemod.write_private(casemod.safe_join(r.case, "adb", p.name), p.read_bytes())
+            n += 1
+    adb_info = {"status": "ok" if n else "failed", "mode": "dry-run fixture", "files": n}
+    if not acq_src.is_dir():
+        return adb_info, {"status": "failed", "reason": "fixture has no acquisition/"}
+    dest = casemod.safe_join(r.case, "acquisition")
+    shutil.rmtree(dest)
+    shutil.copytree(acq_src, dest, symlinks=True, ignore=lambda d, names: [
+        x for x in names if (Path(d) / x).is_symlink()])
+    return adb_info, {"status": "ok", "reason": "dry-run fixture copied", "mode": "dry-run fixture"}
+
+
+def stage_integrity(r: Run) -> Path | None:
+    acq = casemod.find_acquisition(casemod.safe_join(r.case, "acquisition"))
+    if acq is None:
+        r.stage("integrity", "failed", reason="acquisition.json not found (0 or >1)")
+        return None
+    manifest = casemod.safe_join(r.case, "integrity", "acquisition.sha256")
+    files = casemod.write_manifest(acq, manifest)
+    hc = casemod.check_hashes_csv(acq)
+    status = "ok" if hc.get("present") and hc["mismatch"] == 0 and hc["unparsed_rows"] == 0 else "warning"
+    r.stage("integrity", status, files=files, hashes_csv=hc)
+    r.say(f"[무결성] {status} — 파일 {files}개, hashes.csv 일치 {hc.get('match')} / 불일치 {hc.get('mismatch')}")
+    return acq
+
+
+# ---------------------------------------------------------------- 흐름
+
+def scan(opts: argparse.Namespace) -> int:
+    paths = engines.engine_paths()
+    if opts.dry_run:
+        paths = {k: v for k, v in paths.items() if k == "mvt-android"}
+    if not opts.dry_run and not opts.consent:
+        print(CONSENT_TEXT)
+        if input("동의하면 '동의'를 입력하세요: ").strip() != "동의":
+            print("동의하지 않아 검사를 시작하지 않습니다.")
+            return 2
+    root = Path(opts.cases_root).expanduser() if opts.cases_root else casemod.default_root()
+    case_id, case = casemod.new_case(root)
+    target = opts.serial or opts.connect
+    r = Run(case_id, case, [t for t in (target,) if t], opts.quiet)
+    started = now()
+    casemod.write_private(case / "consent.json", json.dumps({
+        "text": CONSENT_TEXT, "recorded_at": started,
+        "mode": "dry-run" if opts.dry_run else ("flag --consent" if opts.consent else "interactive")},
+        ensure_ascii=False, indent=1).encode())
+    r.say(f"HackNyang MFC — 케이스 {case_id}")
+
+    try:
+        _run_stages(r, paths, opts)
+    except OSError as e:  # 디스크 부족·권한 오류는 '검사 실패'(01 문서 13.2), 트레이스백 대신 기록
+        code = errno.errorcode.get(e.errno, 'OSError')
+        r.stage("storage", "failed", reason=f"{code}: disk full or permission error")
+        r.say(f"[저장] 파일을 쓰지 못했습니다({code}). 디스크 공간과 권한을 확인하세요.")
+    return finish(r, started, opts)
+
+
+def _run_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) -> None:
+    # 1. 엔진 확인
+    missing = missing_of(paths)
+    vers = engines.versions(engines.engine_paths())  # 없는 엔진은 None
+    try:  # engines.lock 대조(11.1): 다르면 '미검증 버전'으로 기록·보고서 표기, 검사는 계속
+        inst = {k: {"version": vers[enginelock.VERSION_KEY[k]], "sha256": enginelock.sha256(paths[enginelock.PATH_KEY[k]])}
+                for k in ("adb", "androidqf")}
+        inst["mvt"] = {"version": vers["mvt"], **enginelock.mvt_env(paths["mvt-android"])}  # 패키지별 RECORD·파일 대조
+        lock = enginelock.check(inst)
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        lock = {"verified": False, "unverified": list(enginelock.LOCKED), "error": type(e).__name__}
+    ioc = enginelock.ioc_info()
+    r.stage("engines", "failed" if missing else "ok", missing=missing, versions=vers, lock=lock, ioc=ioc)
+    r.say(f"[엔진] {'누락: ' + ', '.join(missing) if missing else '확인 ' + json.dumps(vers)}")
+    if not lock["verified"]:
+        r.say(f"[엔진] 경고: 미검증 버전 {', '.join(lock['unverified'])} — engines.lock과 다릅니다(hacknyang engines verify)")
+    if ioc["stale"]:
+        r.say(f"[IOC] 경고: 지표 갱신 후 {ioc['age_days']}일 경과(기준 {enginelock.IOC_STALE_DAYS}일) — "
+              "mvt-android download-iocs로 직접 갱신하세요" if ioc["age_days"] is not None else "[IOC] 경고: 갱신일을 확인할 수 없습니다")
+
+    acq = None
+    if opts.dry_run:
+        r.stage("device", "skipped", reason="dry-run")
+        adb_info, aqf_info = copy_fixture(r, Path(opts.fixture))
+        r.stages["adb"] = adb_info
+        r.stages["androidqf"] = aqf_info
+        r.say(f"[ADB] dry-run 픽스처 {adb_info.get('files', 0)}개 / [AndroidQF] {aqf_info['status']}")
+    elif "adb" in missing:
+        r.stage("device", "failed", reason="adb missing")
+    else:
+        acq_ok = run_device_stages(r, paths, opts)
+        if not acq_ok:
+            return
+
+    if r.stages.get("androidqf", {}).get("status") == "ok":
+        r.say("[무결성] 수집물 SHA-256 기록")
+        acq = stage_integrity(r)
+    else:
+        r.stage("integrity", "skipped", reason="androidqf not ok")
+
+    # MVT
+    if acq is None:
+        r.stage("mvt", "skipped", reason="no acquisition")
+    elif "mvt-android" in missing:
+        r.stage("mvt", "failed", reason="mvt-android missing")
+    else:
+        r.say("[MVT — 모바일 침해 흔적 분석 도구] IOC 분석 중")
+        out = casemod.safe_join(r.case, "mvt")
+        cmd = engines.run(engines.mvt_args(paths["mvt-android"], acq, out), timeout=opts.mvt_timeout)
+        r.log_cmd("mvt", cmd)
+        alerts = engines.mvt_alerts(out) if cmd.ok else None
+        status = "ok" if cmd.ok and alerts is not None else "failed"
+        r.stage("mvt", status, rc=cmd.rc, timed_out=cmd.timed_out, duration_s=cmd.duration_s,
+                alerts=alerts, reason=None if status == "ok" else
+                ("timeout" if cmd.timed_out else "exit code or alerts.json unreadable"))
+        bad = casemod.verify_manifest(acq, casemod.safe_join(r.case, "integrity", "acquisition.sha256"))
+        r.stage("integrity_after_mvt", "ok" if not bad else "failed", mismatch=len(bad))
+        r.say(f"[MVT] {status} — 경고 {json.dumps(alerts, ensure_ascii=False) if alerts else '판정 불가'}"
+              f" / 원본 재확인 {'일치' if not bad else f'불일치 {len(bad)}건'}")
+
+
+def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) -> bool:
+    exe = paths["adb"]
+    # 2. 기기 확인
+    if opts.connect:
+        r.log_cmd("device", engines.adb_connect(exe, opts.connect))
+    cmd, devs = engines.adb_devices(exe)
+    r.log_cmd("device", cmd)
+    ready = [s for s, st in devs.items() if st == "device"]
+    serial = opts.serial or opts.connect or (ready[0] if len(ready) == 1 else None)
+    if serial is None or devs.get(serial) != "device":
+        r.stage("device", "failed", reason="no single authorized device",
+                devices=len(devs), states=sorted(set(devs.values())))
+        r.say("[기기] 연결된 기기 확인 실패 — 기기가 1대이고 USB 디버깅이 승인되었는지 확인하세요")
+        return False
+    r.secrets.append(serial)
+    r.stage("device", "ok", kind=engines.transport(serial))  # --connect 여부가 아니라 실제 시리얼 형식
+    r.say("[기기] 연결 확인")
+    adb = engines.Adb(exe, serial)
+
+    # 3. ADB 읽기 조회
+    r.say("[ADB — Google 공식 Android 도구] 시스템 검사 중")
+    info = stage_adb(r, adb)
+    r.stages["adb"] = info
+    r.say(f"[ADB] {info['status']} (조회 {info['queries'] - len(info['failed'])}/{info['queries']}, "
+          f"사용자 앱 {info['third_party_packages']}개)")
+
+    # 4. ADB 단일 서버 규칙: AndroidQF 전 kill-server (병렬 실행 없음)
+    r.log_cmd("adb", engines.adb_kill_server(exe))
+    if "androidqf" in missing_of(paths):
+        r.stage("androidqf", "failed", reason="androidqf missing")
+        return False
+    r.say("[AndroidQF — MVT 프로젝트 수집 도구] 데이터 수집 중 (수 분 소요)")
+    acq_dir = casemod.safe_join(r.case, "acquisition")
+    args = build_args(paths["androidqf"], acq_dir, **({"connect": opts.connect} if opts.connect
+                                                       else {"serial": serial}))
+    res = run_androidqf(args, cwd=r.case, log_path=casemod.safe_join(r.case, "androidqf-console.log"),
+                        timeout_s=opts.androidqf_timeout)
+    r.log_cmd("androidqf", engines.Cmd(args, res.returncode, b"", res.reason, res.duration_s,
+                                       res.reason == "timeout"))
+    r.stage("androidqf", "ok" if res.ok else "failed", reason=res.reason, answered=res.answered,
+            duration_s=res.duration_s)
+    r.say(f"[AndroidQF] {'완료' if res.ok else '실패: ' + res.reason}")
+
+    # 5. AndroidQF 후 ADB 재시작 + collector 잔존 확인
+    r.log_cmd("adb", engines.adb_kill_server(exe))
+    if opts.connect:
+        r.log_cmd("adb", engines.adb_connect(exe, opts.connect))
+    after = stage_adb(r, adb, suffix="_after_androidqf")
+    entries = None
+    p = casemod.safe_join(r.case, "adb", "tmp_listing_after_androidqf.txt")
+    if after["status"] == "ok":
+        lines = p.read_text("utf-8", "replace").splitlines()
+        entries = sum(1 for ln in lines[1:] if ln.split() and ln.split()[-1] not in (".", ".."))
+    r.stage("collector_residue", after["status"], entries=entries)
+    return res.ok
+
+
+def missing_of(paths: dict[str, Path]) -> list[str]:
+    return [k for k, p in paths.items() if not (p.is_file() and p.stat().st_mode & 0o111)]
+
+
+def finish(r: Run, started: str, opts: argparse.Namespace) -> int:
+    st = {k: v["status"] for k, v in r.stages.items()}
+    critical = ["engines", "device", "androidqf", "integrity", "mvt", "integrity_after_mvt", "storage"]
+    if any(st.get(k) == "failed" for k in critical) or st.get("mvt") != "ok":
+        overall, code = "failed", 2
+    elif all(v in ("ok", "skipped") for v in st.values()):
+        overall, code = "completed", 0
+    else:
+        overall, code = "partial", 1
+    summary = {"case_id": r.case_id, "mode": "dry-run" if opts.dry_run else "device",
+               "started": started, "finished": now(), "overall": overall, "stages": r.stages,
+               "note": "dry-run은 합성 픽스처 결과이며 실제 기기 검사 성공이 아니다" if opts.dry_run else None}
+    try:
+        casemod.write_private(casemod.safe_join(r.case, "summary.json"),
+                              json.dumps(summary, ensure_ascii=False, indent=1).encode())
+    except OSError as e:
+        r.say(f"[저장] summary.json을 쓰지 못했습니다({errno.errorcode.get(e.errno, 'OSError')}). 결과: {overall}")
+        return 2
+    r.say("[HackNyang — 자체 분석] 결과 통합 중")
+    try:
+        n = analyze.analyze(r.case)
+        analyze.write(r.case, n)
+        r.say("[HackNyang] " + ", ".join(f"{k} {v}" for k, v in n.counts.items() if v))
+    except Exception as e:  # 분석 실패는 검사 결과를 바꾸지 않고 기록만(재분석: hacknyang analyze)
+        r.say(f"[HackNyang] 분석 실패({type(e).__name__}) — hacknyang analyze {r.case_id}로 다시 실행")
+    r.say(f"결과: {overall} — {json.dumps(st, ensure_ascii=False)}")
+    r.say(f"요약: <case>/summary.json (케이스 {r.case_id})")
+    return code
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="hacknyang")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("scan", help="ADB → AndroidQF → MVT 순차 검사")
+    tgt = s.add_mutually_exclusive_group()
+    tgt.add_argument("--serial", help="USB 기기 시리얼(기기가 여러 대일 때)")
+    tgt.add_argument("--connect", help="네트워크 ADB 기기 ip:port (AVD)")
+    s.add_argument("--consent", action="store_true", help="데이터 소유자 동의를 명시(동의 질문 생략, 기록됨)")
+    s.add_argument("--dry-run", action="store_true", help="기기 없이 합성 픽스처로 흐름 실행")
+    s.add_argument("--fixture", help="--dry-run 픽스처 디렉터리(adb/, acquisition/)")
+    s.add_argument("--cases-root", help="케이스 루트(기본 ~/HackNyangLab/cases)")
+    s.add_argument("--androidqf-timeout", type=float, default=3600)
+    s.add_argument("--mvt-timeout", type=float, default=1800)
+    s.add_argument("--quiet", action="store_true")
+    a = sub.add_parser("analyze", help="케이스를 다시 분석해 report/normalized.json 생성")
+    a.add_argument("case_id")
+    a.add_argument("--cases-root")
+    v = sub.add_parser("serve", help="127.0.0.1 대시보드")
+    v.add_argument("--port", type=int, default=8765)
+    v.add_argument("--connect", help="대시보드에서 검사할 네트워크 ADB 기기 ip:port (AVD)")
+    v.add_argument("--cases-root")
+    e = sub.add_parser("engines", help="엔진 버전 관리(engines.lock)")
+    esub = e.add_subparsers(dest="ecmd", required=True)
+    esub.add_parser("check", help="공식 배포처의 새 버전 확인(인터넷 접속, 설치하지 않음)")
+    ev = esub.add_parser("verify", help="골든 케이스 + 테스트 IOC 회귀 시험, 통과 시 engines.lock 갱신")
+    ev.add_argument("--golden", required=True, help="골든 케이스 ID(AVD 수집물이 있는 케이스)")
+    ev.add_argument("--positive", required=True, help="골든 기기에 설치된 정상 앱 패키지(테스트 IOC 양성)")
+    ev.add_argument("--live-case", help="같은 엔진으로 방금 완료한 실기(AVD) 검사 케이스 ID — ADB·AndroidQF 검증용")
+    ev.add_argument("--cases-root")
+    t = sub.add_parser("trust", help="Trust Center 근거(보안 검사 10종) 재실행")
+    tsub = t.add_subparsers(dest="tcmd", required=True)
+    tv = tsub.add_parser("verify", help="10개 검사를 다시 실행해 docs/security/trust.yaml 자동 갱신(수동 수정 금지)")
+    tv.add_argument("--cases-root", help="AVD 케이스 루트(실제 검사·권한 확인)")
+    tv.add_argument("--connect", help="strace·패킷 캡처 아래에서 검사할 네트워크 ADB 기기 ip:port (AVD)")
+    tv.add_argument("--only", help="쉼표로 구분한 검사 id만 다시 실행(나머지는 이전 결과·날짜 유지)")
+    opts = ap.parse_args(argv)
+    if opts.cmd == "trust":
+        from . import trust
+        only = opts.only.split(",") if opts.only else None
+        if only and not set(only) <= set(trust.CHECK_IDS):
+            ap.error(f"--only: {', '.join(trust.CHECK_IDS)} 중에서")
+        if opts.connect and not engines.SERIAL_RE.fullmatch(opts.connect):
+            ap.error("invalid device target")
+        return trust.cmd_verify(Path(opts.cases_root).expanduser() if opts.cases_root else None, opts.connect, only)
+    if opts.cmd == "engines":
+        if opts.ecmd == "check":
+            return enginelock.cmd_check()
+        if not engines.PACKAGE_RE.fullmatch(opts.positive):
+            ap.error("--positive: 패키지 이름 형식이 아닙니다")
+        root = Path(opts.cases_root).expanduser() if opts.cases_root else casemod.default_root()
+        return enginelock.cmd_verify(opts.golden, root, opts.positive, opts.live_case)
+    root = Path(opts.cases_root).expanduser() if opts.cases_root else casemod.default_root()
+    if opts.cmd == "analyze":
+        case = casemod.resolve_case(root, opts.case_id)
+        n = analyze.analyze(case)
+        print(analyze.write(case, n).relative_to(case), json.dumps({k: v for k, v in n.counts.items() if v},
+                                                                     ensure_ascii=False))
+        return 0
+    if opts.cmd == "serve":
+        if opts.connect and not engines.SERIAL_RE.fullmatch(opts.connect):
+            ap.error("invalid device target")
+        from .web import serve
+        return serve(root, opts.port, opts.connect)
+    if opts.dry_run != bool(opts.fixture):
+        ap.error("--dry-run과 --fixture는 함께 사용")
+    for t in (opts.serial, opts.connect):
+        if t is not None and not engines.SERIAL_RE.fullmatch(t):
+            ap.error("invalid device target")
+    return scan(opts)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

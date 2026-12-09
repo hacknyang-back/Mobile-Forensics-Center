@@ -1,0 +1,431 @@
+"""HackNyang 자체 분석: 케이스 → report/normalized.json (01 문서 Phase 3, 12장).
+
+입력은 모두 신뢰할 수 없는 엔진·기기 출력이다. 섹션별로 예외를 잡아 해당 항목만 "검사 실패"로 남긴다.
+모든 항목은 케이스 디렉터리 기준 근거 위치(evidence)를 가진다.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import yaml
+
+from . import case as casemod
+from .engines import MAX_JSON, PACKAGE_RE
+from .models import STATUSES, Action, Device, Evidence, Finding, Normalized, Verdict, redact  # noqa: F401 (redact 재노출)
+
+# shortcut: 저장소의 rules/를 직접 읽음(개발 실행 전제), 패키지 배포 시 패키지 데이터로 옮길 것
+RULES_PATH = Path(__file__).resolve().parents[2] / "rules" / "analysis.yaml"
+MAX_TEXT = 8 * 1024 * 1024
+COMPONENT_RE = re.compile(r"([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)/[A-Za-z0-9_.$]+")
+PERM_RE = re.compile(r"^\s+(android\.permission\.[A-Z_]+): granted=true", re.M)
+GETPROP_RE = re.compile(r"^\[([\w.]+)\]: \[(.*)\]$", re.M)
+MENU_RE = re.compile(r"\{menu:(\w+)\}")
+
+
+def load_rules(path: Path = RULES_PATH) -> dict:
+    return yaml.safe_load(path.read_text("utf-8"))
+
+
+class Ctx:
+    def __init__(self, case: Path, rules: dict):
+        self.case, self.rules, self.findings = case, rules, []
+        self.vendor, self.device = "default", Device()
+
+    def menu(self, text: str | None) -> str | None:
+        """{menu:키} → 제조사별 메뉴 경로(rules.menus)."""
+        if text is None:
+            return None
+        menus = self.rules["menus"]
+        return MENU_RE.sub(lambda m: menus[m[1]].get(self.vendor) or menus[m[1]]["default"], text)
+
+    def add(self, id, category, title, status, detail, evidence, remediation=None, test_ioc=False,
+            context_only=False):
+        f = Finding(id=id, category=category, title=title, status=status, detail=self.menu(detail),
+                    remediation=self.menu(remediation), evidence=evidence, test_ioc=test_ioc,
+                    context_only=context_only)
+        self.findings.append(f)
+        return f
+
+    def get(self, id: str) -> Finding | None:
+        return next((f for f in self.findings if f.id == id), None)
+
+    def value(self, rel: str) -> str | None:
+        """한 줄 값 파일. 없음·빈 값·settings의 "null"은 None(값을 모름)."""
+        t = self.text(rel)
+        v = t.strip() if t is not None else ""
+        return None if v in ("", "null") else v
+
+    def text(self, rel: str) -> str | None:
+        """케이스 내부 텍스트 파일. 없으면 None (빈 문자열과 구분)."""
+        p = casemod.safe_join(self.case, *rel.split("/"))
+        if not p.is_file() or p.stat().st_size > MAX_TEXT:
+            return None
+        return p.read_text("utf-8", "replace")
+
+    def json(self, rel: str):
+        p = casemod.safe_join(self.case, *rel.split("/"))
+        if not p.is_file() or p.stat().st_size > MAX_JSON:
+            return None
+        return json.loads(p.read_bytes())
+
+    def fail(self, section: str, rel: str, why: str):
+        self.add(f"FAIL-{section}", "검사", f"{section} 분석 실패", "검사 실패",
+                 f"{why}. 이 항목은 결과가 없는 것이지 문제가 없다는 뜻이 아닙니다.",
+                 [Evidence(source="hacknyang", path=rel)])
+
+
+# ---------------------------------------------------------------- 섹션
+
+STAGE_KO = {"engines": "엔진 확인", "device": "기기 연결", "adb": "ADB 조회", "androidqf": "AndroidQF 수집",
+            "collector_residue": "collector 잔존 확인", "integrity": "수집물 무결성", "mvt": "MVT 분석",
+            "integrity_after_mvt": "MVT 후 원본 재확인"}
+
+
+def stages(c: Ctx, summary: dict) -> None:
+    for name, info in summary.get("stages", {}).items():
+        st = info.get("status")
+        ev = [Evidence(source="hacknyang", path="summary.json", locator=f"stages.{name}")]
+        if st == "failed":
+            c.add(f"STAGE-{name}", "검사", f"{STAGE_KO.get(name, name)} 실패", "검사 실패",
+                  f"사유: {info.get('reason') or info.get('missing') or info.get('failed') or '기록 없음'}", ev)
+        elif st in ("partial", "warning"):
+            c.add(f"STAGE-{name}", "검사", f"{STAGE_KO.get(name, name)} 일부 실패", "검사 실패",
+                  f"실패 항목: {info.get('failed') or info.get('hashes_csv') or '기록 없음'}", ev)
+    if summary.get("mode") == "dry-run":
+        c.add("STAGE-dry-run", "검사", "합성 픽스처 실행(dry-run)", "검사 미지원",
+              "이 결과는 합성 자료로 만든 것이며 실제 기기 검사 결과가 아닙니다.",
+              [Evidence(source="hacknyang", path="summary.json", locator="mode")])
+
+
+def device(c: Ctx) -> Device:
+    def prop(p):
+        t = c.text(f"adb/prop_{p}.txt")
+        return t.strip() or None if t is not None else None
+    props = dict(GETPROP_RE.findall(c.text("acquisition/getprop.txt") or ""))
+    emulator = (props.get("ro.kernel.qemu") == "1" or props.get("ro.boot.qemu") == "1"
+                or props.get("ro.hardware") in ("ranchu", "goldfish"))
+    d = Device(manufacturer=prop("ro.product.manufacturer"), model=prop("ro.product.model"),
+               android=prop("ro.build.version.release"), sdk=prop("ro.build.version.sdk"),
+               security_patch=prop("ro.build.version.security_patch"), build_type=prop("ro.build.type"),
+               emulator=emulator)
+    man = (d.manufacturer or "").lower()
+    c.vendor = "samsung" if "samsung" in man else "google" if "google" in man else "default"
+    c.device = d
+    ev = [Evidence(source="adb", path="adb/prop_ro.build.version.security_patch.txt", value=d.security_patch)]
+    try:
+        patch = date.fromisoformat(d.security_patch or "")
+    except ValueError:
+        c.add("SYS-PATCH", "시스템", "보안 패치 수준 확인 불가", "검사 실패",
+              "보안 패치 날짜를 읽지 못했습니다(빈 출력 또는 형식 오류).", ev)
+        return d
+    age = (datetime.now(timezone.utc).date() - patch).days
+    limit = c.rules["security_patch_max_age_days"]
+    if age > limit:
+        c.add("SYS-PATCH", "시스템", f"보안 패치가 {age}일 지남", "보안 설정 개선 권장",
+              f"보안 패치 수준 {patch} (기준 {limit}일).", ev,
+              "{menu:update}에서 최신 업데이트를 설치하세요.")
+    else:
+        c.add("SYS-PATCH", "시스템", "보안 패치 최신", "특이사항 없음", f"보안 패치 수준 {patch}.", ev)
+    if d.build_type and d.build_type != "user":
+        c.add("SYS-BUILD", "시스템", f"개발용 빌드({d.build_type})", "확인 필요",
+              "일반 판매 기기는 user 빌드입니다. 에뮬레이터·개발 기기에서는 정상일 수 있습니다.",
+              [Evidence(source="adb", path="adb/prop_ro.build.type.txt", value=d.build_type)],
+              context_only=True)
+    return d
+
+
+def settings(c: Ctx) -> None:
+    for r in c.rules["settings"]:
+        rel = f"adb/{r['file']}"
+        t = c.text(rel)
+        val = c.value(rel)
+        raw = "파일 없음" if t is None else (t.strip()[:50] or "빈 출력")
+        ev = [Evidence(source="adb", path=rel, value=raw)]
+        imp = r.get("implied_by")
+        implied = imp is not None and c.value(f"adb/{imp['file']}") == imp["value"]
+        if val == r["bad_value"]:
+            c.add(r["id"], "보안", r["title"], r["status"], r["detail"], ev, r["remediation"])
+        elif implied:  # 값이 null/0/없음이어도 다른 설정과 모순되면 켜진 것으로 추론
+            c.add(r["id"], "보안", r["title"] + " (추론)", r["status"],
+                  f"설정 값은 '{raw}'이지만 {imp['file'].removesuffix('.txt')}={imp['value']}이므로 켜진 것으로 판단했습니다. "
+                  + r["detail"], ev + [Evidence(source="adb", path=f"adb/{imp['file']}", locator="추론 근거",
+                                                value=imp["value"])], r["remediation"])
+        elif val is None:
+            c.add(r["id"], "보안", f"{r['title'].split('이 ')[0].split('가 ')[0]} — 확인 불가", "검사 실패",
+                  f"조회 값이 '{raw}'라서 켜짐·꺼짐을 판단할 수 없습니다. 꺼져 있다는 뜻이 아닙니다.", ev)
+        else:
+            c.add(r["id"], "보안", r["ok_title"], "특이사항 없음", f"설정 값 {val}.", ev)
+
+
+def _third_party(c: Ctx) -> dict[str, str]:
+    """{사용자 앱: installer}. 정규식 밖 이름은 버린다(TC-SEC-03)."""
+    third: dict[str, str] = {}
+    for ln in (c.text("adb/packages_third_party.txt") or "").splitlines():
+        m = re.match(r"package:(\S+)(?:\s+installer=(\S+))?", ln.strip())
+        if m and PACKAGE_RE.fullmatch(m.group(1)):
+            third[m.group(1)] = m.group(2) or "null"
+    return third
+
+
+def apps(c: Ctx) -> None:
+    raw = c.text("adb/packages_third_party.txt")
+    if raw is None:
+        return c.fail("앱 목록", "adb/packages_third_party.txt", "사용자 앱 목록이 없습니다")
+    third = _third_party(c)
+    trusted = set(c.rules["trusted_installers"])
+    lines = raw.splitlines()
+    # 01 문서 616행 "전체·사용자 설치 앱, 설치 주체" — 변화 탐지(TC-DET-02)의 기준 목록
+    c.add("APP-LIST", "앱", f"사용자 설치 앱 {len(third)}개", "특이사항 없음",
+          "사용자가 설치한 앱과 설치 주체입니다. 목록에 있다는 것만으로 문제가 있는 앱은 아닙니다.",
+          [Evidence(source="adb", path="adb/packages_third_party.txt", value=f"{p} installer={i}")
+           for p, i in sorted(third.items())]
+          or [Evidence(source="adb", path="adb/packages_third_party.txt", value="사용자 설치 앱 없음")])
+    for pkg, inst in sorted(third.items()):
+        if inst not in trusted:
+            ln = next((i for i, x in enumerate(lines, 1) if f"package:{pkg} " in x + " "), None)
+            c.add(f"APP-SRC-{pkg}", "앱", f"공식 스토어 외 설치: {pkg}", "확인 필요",
+                  f"설치 주체가 {inst}입니다. 직접 설치(APK)·기업 배포 앱일 수 있으며 그 자체로 악성은 아닙니다.",
+                  [Evidence(source="adb", path="adb/packages_third_party.txt", locator=f"line {ln}",
+                            value=f"{pkg} installer={inst}")],
+                  "본인이 설치한 앱인지 확인하고, 모르는 앱이면 삭제 전에 이 보고서를 보존하세요.")
+
+    # 접근성·알림 접근·기기 관리자: 사용자 앱만 확인 필요, 사전 설치 앱은 표시하지 않는다(12장)
+    for fname, what, menu in (("accessibility_services", "접근성 서비스", "accessibility"),
+                              ("notification_listeners", "알림 접근", "notification_access")):
+        rel = f"adb/{fname}.txt"
+        t = c.text(rel)
+        if t is None or not t.strip():
+            c.fail(what, rel, f"{what} 조회 결과가 없거나 비어 있습니다")
+            continue
+        for pkg in sorted({m.group(1) for m in COMPONENT_RE.finditer(t)}):
+            if pkg in third:
+                c.add(f"PERM-{fname}-{pkg}", "권한", f"{what} 사용 중: {pkg}", "확인 필요",
+                      f"{what}은 화면 내용·알림을 읽을 수 있는 강한 권한입니다. 보안·보조 앱은 정상적으로 사용합니다.",
+                      [Evidence(source="adb", path=rel, value=pkg)],
+                      f"{{menu:{menu}}}에서 본인이 켠 앱인지 확인하세요.")
+
+    rel = "adb/device_policy.txt"
+    t = c.text(rel)
+    if t is not None:
+        for pkg in sorted({m.group(1) for m in COMPONENT_RE.finditer(t)} & set(third)):
+            c.add(f"PERM-admin-{pkg}", "권한", f"기기 관리자 앱: {pkg}", "확인 필요",
+                  "기기 관리자 권한은 잠금·초기화 등 기기를 제어할 수 있습니다. 회사 관리·분실 방지 앱은 정상적으로 사용합니다.",
+                  [Evidence(source="adb", path=rel, value=pkg)],
+                  "{menu:device_admin}에서 본인이 허용한 앱인지 확인하세요.")
+
+
+def permissions(c: Ctx) -> None:
+    idx = c.text("adb/packages/index.tsv")
+    if idx is None:
+        return
+    sens = c.rules["sensitive_permissions"]
+    for ln in idx.splitlines():
+        parts = ln.split("\t")
+        if len(parts) < 2 or not re.fullmatch(r"\d{4}", parts[0]) or not PACKAGE_RE.fullmatch(parts[1]):
+            continue
+        rel = f"adb/packages/{parts[0]}.txt"
+        dump = c.text(rel)
+        if dump is None or not dump.strip():
+            c.fail(f"권한({parts[1]})", rel, "앱 상세 조회 결과가 없습니다")
+            continue
+        granted = sorted({p for p in PERM_RE.findall(dump) if p in sens})
+        if granted:
+            c.add(f"PERM-runtime-{parts[1]}", "권한", f"민감 권한 허용: {parts[1]}", "확인 필요",
+                  "허용된 권한: " + ", ".join(sens[p] for p in granted)
+                  + ". 권한이 있다는 것만으로 악성 앱은 아닙니다.",
+                  [Evidence(source="adb", path=rel, value=", ".join(granted))],
+                  "앱 기능에 필요한 권한인지 확인하고, 필요 없으면 {menu:apps} > (앱 선택) > 권한에서 거부하세요.")
+
+
+def _ioc_file(mi) -> str:
+    if isinstance(mi, dict):
+        inner = mi.get("ioc") if isinstance(mi.get("ioc"), dict) else mi
+        return str(inner.get("stix2_file_name") or "")
+    return ""
+
+
+def mvt(c: Ctx, summary: dict) -> None:
+    st = summary.get("stages", {}).get("mvt", {}).get("status")
+    if st != "ok":
+        return  # stages()가 실패로 기록
+    alerts = c.json("mvt/alerts.json") if casemod.safe_join(c.case, "mvt", "alerts.json").exists() else []
+    if not isinstance(alerts, list):
+        return c.fail("MVT 결과", "mvt/alerts.json", "alerts.json 형식이 올바르지 않습니다")
+    levels = c.rules["mvt_levels"]
+    prefix = c.rules["test_ioc_file_prefix"]
+    real_ioc = 0
+    seen: dict[tuple[str, str], Finding] = {}
+    iocs: dict[tuple[str, str], Finding] = {}
+    for i, a in enumerate(alerts):
+        if not isinstance(a, dict):
+            c.fail(f"MVT 경고 #{i}", "mvt/alerts.json", "항목 형식 오류")
+            continue
+        mi = a.get("matched_indicator")
+        module, level = str(a.get("module", "?"))[:80], str(a.get("level", "?"))[:20]
+        ev = [Evidence(source="mvt", path="mvt/alerts.json", locator=f"[{i}]",
+                       value=redact(str(a.get("message", ""))))]
+        if mi:
+            test = Path(_ioc_file(mi)).name.startswith(prefix)
+            key = (str(mi.get("value") if isinstance(mi, dict) else mi), _ioc_file(mi))
+            if key in iocs:  # 같은 지표가 여러 모듈에서 일치 → 한 항목에 근거만 추가
+                iocs[key].evidence.extend(ev)
+                iocs[key].title = iocs[key].title.split(" (")[0] + " (여러 모듈)"
+                continue
+            real_ioc += not test
+            iocs[key] = c.add(f"IOC-{i}", "포렌식", f"{'[테스트 IOC] ' if test else ''}IOC 일치 ({module})", "침해 지표 일치",
+                  "알려진 침해 지표와 일치했습니다. 감염 확정은 아니며 전문가 확인이 필요합니다."
+                  if not test else "교육용 테스트 IOC와 일치했습니다. 실제 탐지 결과가 아닙니다.",
+                  ev, None if test else "기기를 초기화하거나 앱을 지우기 전에 증거를 보존하고 전문 기관에 문의하세요.",
+                  test_ioc=test)
+        else:
+            mvt_alert(c, i, module, level, str(a.get("message", "")), ev, seen)
+    if real_ioc == 0:
+        c.add("IOC-NONE", "포렌식", "알려진 IOC와 일치한 항목 없음", "특이사항 없음",
+              "현재 IOC 목록 기준 일치 없음. 감염되지 않았다는 보증은 아닙니다.",
+              [Evidence(source="mvt", path="mvt/info.json")])
+
+
+def _rule_for(c: Ctx, module: str, message: str) -> dict:
+    for r in c.rules["mvt_rules"]:
+        if module in r["module"] and re.search(r["message"], message):
+            return r
+    return {"id": f"module:{module}"}
+
+
+def mvt_alert(c: Ctx, i: int, module: str, level: str, message: str, ev: list[Evidence],
+              seen: dict[tuple[str, str], Finding]) -> None:
+    """MVT 경고 1건 → 규칙별 설명. 같은 사실(규칙+문구)은 한 항목에 근거만 추가한다."""
+    r = _rule_for(c, module, message)
+    target = c.get(r["merge_into"]) if r.get("merge_into") else None
+    key = (r["id"], redact(message))
+    target = target or seen.get(key)
+    if target is not None:
+        target.evidence.extend(ev)
+        return
+    status = c.rules["mvt_levels"].get(level, "확인 필요")
+    title = r.get("title") or f"MVT 경고: {module}"
+    detail = r.get("detail") or "MVT가 표시한 경고입니다. IOC 일치가 아니므로 침해를 뜻하지 않으며, 원인 확인이 필요합니다."
+    em = r.get("emulator")
+    d = c.device
+    ctx = False
+    if em and d.emulator and d.build_type in em["build_types"] and em["message_has"] in message:
+        status, title, ctx = em["status"], title + " — 에뮬레이터·시스템 구성 가능성", True
+        detail = em["note"] + " 실제 기기에서 같은 경고가 나오면 그대로 확인이 필요합니다. " + detail
+        ev = ev + [Evidence(source="androidqf", path="acquisition/getprop.txt", locator="ro.kernel.qemu/ro.boot.qemu/ro.hardware",
+                            value="emulator")]
+    detail += f" (MVT 모듈 {module}, 레벨 {level})"
+    seen[key] = c.add(f"MVT-{r['id']}-{i}", "포렌식", title, status, detail, ev, r.get("remediation"),
+                      context_only=ctx)
+
+
+def integrity(c: Ctx, summary: dict) -> None:
+    info = summary.get("stages", {}).get("integrity", {})
+    if info.get("status") == "ok":
+        c.add("INT-OK", "검사", "수집물 무결성 확인", "특이사항 없음",
+              f"파일 {info.get('files')}개 SHA-256 기록, AndroidQF hashes.csv 대조 불일치 0, MVT 후 재확인 "
+              f"{summary.get('stages', {}).get('integrity_after_mvt', {}).get('status')}.",
+              [Evidence(source="hacknyang", path="integrity/acquisition.sha256"),
+               Evidence(source="hacknyang", path="summary.json", locator="stages.integrity")])
+
+
+def fixed(c: Ctx) -> None:
+    for m in c.rules["manual_checks"]:
+        c.add(m["id"], "계정", m["title"], "수동 확인 필요", m["steps"],  # steps의 {menu:}는 add에서 치환
+              [Evidence(source="rules", path="rules/analysis.yaml", locator=m["id"])])
+    c.add("UNSUP-BACKUP", "포렌식", "SMS·백업 데이터 분석", "검사 미지원",
+          "기본 수집 프로필은 백업(SMS 포함)과 APK 사본을 수집하지 않으므로 이 항목은 분석하지 않았습니다.",
+          [Evidence(source="hacknyang", path="summary.json", locator="stages.androidqf.answered")])
+
+
+# ---------------------------------------------------------------- 진입점
+
+def analyze(case: Path, rules: dict | None = None) -> Normalized:
+    rules = rules or load_rules()
+    c = Ctx(case, rules)
+    try:
+        summary = c.json("summary.json")
+        if not isinstance(summary, dict):
+            raise ValueError
+    except ValueError:
+        summary = {}
+        c.fail("검사 요약", "summary.json", "summary.json이 없거나 손상되었습니다")
+    summary = _sane_summary(c, summary)
+    dev = [Device()]
+    for name, fn in (("검사 단계", lambda: stages(c, summary)), ("기기 정보", lambda: dev.append(device(c))),
+                     ("설정", lambda: settings(c)),
+                     ("앱", lambda: apps(c)), ("권한", lambda: permissions(c)), ("MVT", lambda: mvt(c, summary)),
+                     ("무결성", lambda: integrity(c, summary)), ("고정 항목", lambda: fixed(c))):
+        try:
+            fn()
+        except Exception as e:  # 파서 예외가 전체를 멈추지 않게(13.3). 예외 문구에는 기기 값이 섞일 수 있어 종류만 남김
+            c.fail(name, "summary.json", f"분석 중 오류({type(e).__name__})")
+    counts = {s: 0 for s in STATUSES}
+    for f in c.findings:
+        if not f.test_ioc:
+            counts[f.status] += 1
+    st = summary.get("stages", {})
+    try:
+        verdict = make_verdict(c)
+    except Exception as e:  # 규칙 오류도 전체를 멈추지 않게. 판정 없이 상세만 표시
+        verdict = None
+        c.fail("요약 판정", "rules/analysis.yaml", f"요약 판정 오류({type(e).__name__})")
+    return Normalized(verdict=verdict, case_id=summary.get("case_id", case.name), generated=datetime.now(timezone.utc).isoformat(
+        timespec="seconds"), mode=summary.get("mode", "?"), overall=summary.get("overall", "failed"), device=dev[-1],
+        engines=st.get("engines", {}).get("versions", {}), stages={k: v.get("status") for k, v in st.items()},
+        findings=c.findings, counts=counts, limitations=rules["limitations"], engine_check=_engine_check(st))
+
+
+def _engine_check(st: dict) -> dict | None:
+    """summary.json stages.engines의 lock·ioc → 표시용(타입이 틀린 값은 버림, TC-SEC-09)."""
+    e = st.get("engines", {})
+    lock, ioc = e.get("lock"), e.get("ioc")
+    if not isinstance(lock, dict):
+        return None
+    bad = lock.get("unverified")
+    ioc = ioc if isinstance(ioc, dict) else {}
+    age = ioc.get("age_days")
+    return {"verified": lock.get("verified") is True,
+            "unverified": [str(x)[:20] for x in bad][:5] if isinstance(bad, list) else [],
+            "lock_verified_at": str(lock.get("lock_verified_at", ""))[:10],
+            "ioc_updated": str(ioc.get("updated") or "")[:10] or None,
+            "ioc_age_days": age if isinstance(age, int) else None,
+            "ioc_stale": ioc.get("stale") is not False,
+            "ioc_indicators": ioc.get("indicators") if isinstance(ioc.get("indicators"), int) else None,
+            "ioc_unique": ioc.get("unique") if isinstance(ioc.get("unique"), int) else None}
+
+
+def _sane_summary(c: Ctx, summary: dict) -> dict:
+    """summary.json 형식 검증(TC-SEC-09): 잘못된 타입의 값은 버리고 '검사 실패'로 기록."""
+    st = summary.get("stages", {})
+    good = {k: v for k, v in st.items() if isinstance(k, str) and isinstance(v, dict)} if isinstance(st, dict) else {}
+    bad_meta = [k for k in ("case_id", "mode", "overall") if k in summary and not isinstance(summary[k], str)]
+    if summary and (not isinstance(st, dict) or len(good) != len(st) or bad_meta):
+        c.fail("검사 요약", "summary.json", "summary.json 형식이 올바르지 않아 일부 단계 정보를 버렸습니다")
+    return {**{k: v for k, v in summary.items() if k not in bad_meta}, "stages": good}
+
+
+def make_verdict(c: Ctx) -> Verdict:
+    """요약 판정·지금 할 일(rules.verdict/actions). 테스트 IOC와 context_only 항목은 제외한다."""
+    pool = [f for f in c.findings if not f.test_ioc and not f.context_only]
+    present = {f.status for f in pool}
+    lv = next(v for v in c.rules["verdict"] if not v["statuses"] or present & set(v["statuses"]))
+    actions = []
+    for a in c.rules["actions"]:
+        hits = [f.id for f in pool if f.status in a["statuses"] and re.search(a["id"], f.id)]
+        hits = [h for h in hits if all(h not in x.findings for x in actions)]  # 한 항목은 가장 중요한 할 일에만
+        if hits:
+            actions.append(Action(text=a["text"], steps=[c.menu(s) for s in a["steps"]], findings=hits))
+        if len(actions) == 5:
+            break
+    return Verdict(level=lv["level"], label=lv["label"], sentence=lv["sentence"], actions=actions)
+
+
+def write(case: Path, n: Normalized) -> Path:
+    out = casemod.safe_join(case, "report", "normalized.json")
+    out.unlink(missing_ok=True)
+    casemod.write_private(out, n.model_dump_json(indent=1).encode())
+    return out

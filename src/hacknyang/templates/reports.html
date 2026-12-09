@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}보고서 · HackNyang MFC{% endblock %}
+{% block body %}
+<h1 class="page">보고서</h1>
+<section class="card">
+  <p class="muted">보고서는 외부 리소스 없이 한 파일로 저장되며 시리얼·키 지문·계정은 가려집니다. 저장 위치: 케이스 폴더의 report/report.html</p>
+  {% if cases %}
+  <div class="scroll"><table>
+    <tr><th>시각</th><th>케이스</th><th>판정</th><th>저장 여부</th><th></th></tr>
+    {% for c in cases %}
+    <tr><td>{{ c.time }}</td><td><a href="/cases/{{ c.id }}">{{ c.id }}</a></td>
+      <td>{% if c.level %}<span class="lvl lv-{{ c.level }}">{{ c.label }}</span>{% endif %}</td>
+      <td>{{ '저장됨' if c.report_saved else '저장 안 됨' }}</td>
+      <td><a class="btn small secondary" href="/cases/{{ c.id }}/report">미리 보기</a>
+        <form class="inline" method="post" action="/cases/{{ c.id }}/report">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ '다시 저장' if c.report_saved else '저장' }}</button></form></td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">분석된 검사가 없습니다.</p>{% endif %}
+</section>
+{% endblock %}

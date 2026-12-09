@@ -1,0 +1,21 @@
+{
+ "mode": "device",
+ "overall": "completed",
+ "counts": {
+  "특이사항 없음": 3,
+  "보안 설정 개선 권장": 3,
+  "확인 필요": 6,
+  "수동 확인 필요": 6,
+  "검사 미지원": 1
+ },
+ "screen_counts_match": true,
+ "report_counts_match": true,
+ "findings_normalized_screen_report": [
+  19,
+  19,
+  19
+ ],
+ "report_no_external_refs": true,
+ "report_no_script": true,
+ "saved_report_counts_match": null
+}

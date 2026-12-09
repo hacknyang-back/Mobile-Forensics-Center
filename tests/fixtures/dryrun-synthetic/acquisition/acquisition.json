@@ -1,0 +1,12 @@
+{
+ "uuid": "00000000-0000-4000-8000-000000000000",
+ "androidqf_version": "1.8.3",
+ "storage_path": "/synthetic/case/acquisition",
+ "started": "2026-12-09T00:00:00Z",
+ "completed": "2026-12-09T00:03:00Z",
+ "collector": null,
+ "tmp_dir": "/data/local/tmp/",
+ "sdcard": "/sdcard/",
+ "cpu": "x86_64",
+ "streaming_mode": false
+}

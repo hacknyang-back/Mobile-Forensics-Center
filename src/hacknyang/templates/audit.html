@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}감사 로그 · HackNyang MFC{% endblock %}
+{% block body %}
+<h1 class="page">감사 로그</h1>
+<section class="card">
+  <p class="muted">대시보드에서 한 동의·검사 시작·보고서 저장·분석하기를 기록합니다. 시각·종류·케이스 ID만 남기며 기기 값·시리얼·토큰은 기록하지 않습니다. 최근 200건.</p>
+  {% if rows %}
+  <div class="scroll"><table>
+    <tr><th>시각</th><th>작업</th><th>케이스</th></tr>
+    {% for r in rows %}<tr><td>{{ r.time }}</td><td>{{ r.event }}</td><td>{% if r.case_id %}<a href="/cases/{{ r.case_id }}">{{ r.case_id }}</a>{% endif %}</td></tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="muted">기록이 없습니다.</p>{% endif %}
+</section>
+{% endblock %}

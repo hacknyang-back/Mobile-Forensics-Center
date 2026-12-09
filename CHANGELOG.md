@@ -1,0 +1,35 @@
+# 변경 이력
+
+형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따릅니다. 검증 표기: VERIFIED (AVD) = Android 에뮬레이터 실측, (synthetic) = 합성 자료 테스트, (DEVICE) = 실제 기기(아직 없음).
+
+## [0.1.0] — 2026-12-09
+
+첫 공개 버전. AVD(Android 에뮬레이터)와 합성 자료로 검증했습니다. **실제 기기(공기계) 검증 전**입니다.
+
+### 추가
+- `hacknyang scan`: ADB 조회 → AndroidQF 무인 수집 → SHA-256 고정·hashes.csv 대조 → MVT 검사 → MVT 후 재대조 → HackNyang 분석을 한 번에 실행. 검사마다 케이스 폴더(700/600/400)와 `summary.json`(단계별 상태) 생성.
+- 분석 엔진: MVT 경고·ADB 설정을 규칙(`rules/analysis.yaml`)으로 8단계 상태와 초록·주황·빨강 요약 판정, 쉬운 할 일로 정리. 테스트 IOC는 실제 탐지와 분리.
+- 127.0.0.1 관리 콘솔(9개 메뉴): 개요, 기기, 새 검사, 검사 기록·비교, 보고서, 탐지 규칙·IOC, 엔진, Trust Center, 감사 로그. 세션 토큰 쿠키, Host·Origin·CSRF 검사, CSP `default-src 'none'`.
+- 외부 리소스 없는 한 파일 HTML 보고서(시리얼·키 지문·계정 가림).
+- 엔진 버전 관리: `engines.lock`(버전·SHA-256·검증일), `hacknyang engines check`(새 버전 확인만), `hacknyang engines verify`(골든 케이스 + 테스트 IOC 회귀 시험 후에만 lock 갱신).
+- MVT 무결성 고정: uv 도구 환경의 패키지 34개 + 인터프리터를 설치 기록(RECORD) 해시로 묶은 환경 지문, 의존성마다 PyPI wheel SHA-256을 lock에 기록. 검사할 때마다 RECORD의 모든 파일을 다시 해시해 대조.
+- `hacknyang trust verify`: 보안 검사 10종(Bandit, pip-audit, gitleaks, ZAP baseline+active, ClamAV, TShark, strace, sha256sum+hashes.csv, pytest, 접근 통제)을 다시 실행해 `docs/security/trust.yaml`을 자동 생성. 값을 가린 원본 증거를 `docs/security/evidence/`에 두고 Trust Center에서 링크(해시 일치·가리기 확인 후에만 열림). 각 검사를 OWASP ASVS / ISO/IEC 27037 / NIST SP 800-101 항목에 매핑(자체 해석), 외부 검증 칸은 비어 있음으로 표시.
+- 릴리스 도구 `scripts/release.py`: wheel·sdist, CycloneDX 1.5 SBOM(파이썬 의존성 + 검사 엔진), `SHA256SUMS`.
+- 탐지 실증 도구: `scripts/compare_cases.py`, `scripts/make_test_ioc.py`.
+
+### 변경
+- IOC 수를 고유/전체로 함께 표기(고유 = MVT가 검사 시작 때 알리는 수와 같은 계산).
+- IOC 목록을 캠페인·출처 기관·날짜로 표시, 파일 이름은 작게.
+- 개요 판정 추이를 항목 상태별 누적 막대그래프로 교체. 검사 횟수 타일에 "기기 검사만 셈(검증 복사본·합성 제외)" 설명.
+- 감사 로그: 검사 시작에 케이스 ID 기록, 시각을 로컬 형식으로 표시.
+- 보고서 목록의 "미리 보기"를 보조 버튼 스타일로.
+
+### 수정
+- 보안 검증 중 발견: MVT 버전 조회가 업데이트 서버에 접속(→ `--disable-update-check`), adb 서버가 0.0.0.0:5353 mDNS 수신(→ `ADB_MDNS=0`), 조작된 summary.json 타입으로 분석 예외, 디스크 부족 시 트레이스백 종료.
+- 연결 방식(USB/네트워크)을 `adb devices -l` 실제 연결로 판정.
+- 보고서 미리 보기·증거 화면에 라우트별 CSP가 적용되지 않던 문제(미들웨어가 대시보드 CSP로 덮어씀).
+- 엔진 lock에 해시가 없는 엔진을 "해당 없음"으로 통과시키던 동작 → 해시 없으면 미검증.
+
+### 알려진 제한
+- 실제 기기(USB) 전체 흐름, TC-DET 실기기, 오프라인(TC-SEC-23)·검사 중 분리(TC-SEC-24) 미검증.
+- 외부 인증·침투 테스트 없음. 검사 결과는 감염되지 않았음을 보장하지 않습니다.

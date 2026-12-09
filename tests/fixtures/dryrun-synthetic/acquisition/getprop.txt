@@ -1,0 +1,6 @@
+[ro.product.manufacturer]: [SyntheticCorp]
+[ro.product.model]: [SYNTHETIC-MODEL]
+[ro.build.version.release]: [16]
+[ro.build.version.sdk]: [36]
+[ro.build.version.security_patch]: [2026-11-05]
+[ro.serialno]: [SYNTHETIC0000]

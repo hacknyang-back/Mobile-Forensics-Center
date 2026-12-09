@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}검사 기록 · HackNyang MFC{% endblock %}
+{% block body %}
+<h1 class="page">검사 기록</h1>
+<section class="card">
+  <form method="get" action="/cases" class="filters">
+    <label>판정 <select name="verdict">
+      <option value="">전체</option>
+      {% for k, v in LEVELS.items() %}<option value="{{ k }}"{% if f.verdict == k %} selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+    <label>시작일 <input type="date" name="date_from" value="{{ f.date_from }}"></label>
+    <label>종료일 <input type="date" name="date_to" value="{{ f.date_to }}"></label>
+    <button type="submit">적용</button> <a href="/cases">초기화</a>
+  </form>
+  <p class="muted">{{ cases|length }}건 표시 / 전체 {{ total }}건</p>
+</section>
+
+<section class="card">
+  {% if cases %}
+  <form method="get" action="/cases/compare">
+  <div class="scroll"><table>
+    <tr><th>변경 전</th><th>변경 후</th><th>시각</th><th>케이스</th><th>판정</th><th>검사 상태</th><th>항목</th></tr>
+    {% for c in cases %}
+    <tr>
+      <td><input type="radio" name="a" value="{{ c.id }}" aria-label="변경 전 {{ c.id }}"{% if not c.analyzed %} disabled{% endif %}></td>
+      <td><input type="radio" name="b" value="{{ c.id }}" aria-label="변경 후 {{ c.id }}"{% if not c.analyzed %} disabled{% endif %}></td>
+      <td>{{ c.time }}</td>
+      <td><a href="/cases/{{ c.id }}">{{ c.id }}</a>{% if c.mode in MODE_LABEL %} <span class="pill s5">{{ MODE_LABEL[c.mode] }}</span>{% endif %}</td>
+      <td>{% if c.level %}<span class="lvl lv-{{ c.level }}">{{ c.label }}</span>{% else %}-{% endif %}</td>
+      <td>{{ c.overall }}</td>
+      <td>{% for k, v in c.counts.items() %}<span class="pill {{ status_class(k) }}">{{ k }} {{ v }}</span> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p><button type="submit">선택한 두 케이스 비교</button> <span class="muted">변경 전·후를 하나씩 고르세요(앱 설치·권한 변경 전후 비교, TC-DET).</span></p>
+  </form>
+  {% for c in cases if not c.analyzed %}
+    {% if loop.first %}<h3>분석 결과 없는 케이스</h3>{% endif %}
+    <p>{{ c.id }} <form class="inline" method="post" action="/cases/{{ c.id }}/analyze">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">분석하기</button></form></p>
+  {% endfor %}
+  {% else %}<p class="muted">조건에 맞는 검사 기록이 없습니다.</p>{% endif %}
+</section>
+{% endblock %}

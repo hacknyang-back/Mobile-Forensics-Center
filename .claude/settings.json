@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/HackNyangLab/cases/**)",
+      "Edit(~/HackNyangLab/cases/**)",
+      "Read(~/HackNyangLab/keys/**)",
+      "Edit(~/HackNyangLab/keys/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(sudo *)",
+      "Bash(adb install *)",
+      "Bash(adb uninstall *)",
+      "Bash(adb shell pm uninstall *)",
+      "Bash(git push *)"
+    ],
+    "ask": [
+      "Bash(adb *)",
+      "Bash(*androidqf *)",
+      "Bash(mvt-android *)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "filesystem": {
+      "denyRead": ["~/HackNyangLab/cases/", "~/HackNyangLab/keys/"]
+    },
+    "excludedCommands": ["adb *"]
+  }
+}
