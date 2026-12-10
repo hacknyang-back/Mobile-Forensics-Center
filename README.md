@@ -196,11 +196,11 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 | 보안 검사 10종 | `hacknyang trust verify` 10/10 PASS (2026-12-10, 커밋 `3602037`): Bandit HIGH·MEDIUM 0, pip-audit 취약점 0, gitleaks 이력·작업 트리 0, ZAP active scan High·Medium·Low 0, ClamAV 파일 3,008개 감염 0, 실제 AVD 검사(430초)를 strace·TShark로 관찰해 외부 통신 0·기기 상태 변경 adb 명령 0, 수집물 해시 불일치 0, 접근 통제 테스트 41개 통과. 이번 실행에서 ZAP가 찾은 보고서 CSP 경고 3건(`style-src 'unsafe-inline'`, meta `frame-ancestors`, Content-Type 누락)은 수정 후 재검사. 같은 날 표준 매핑 정정과 UI 리디자인(커밋 `bac74db`) 뒤에 SAST·비밀정보·DAST·입력 검증·접근 통제 5종만 다시 실행해 PASS(나머지 5종은 위 실행 결과) — [Trust Center 원자료](docs/security/trust.yaml) · [결과표](docs/security/verification.md) |
 | 엔진 무결성 | `engines verify` 통과: MVT 의존성 34개 PyPI wheel SHA-256 대조 일치, 골든 케이스 회귀 시험(테스트 IOC 양성 30 · 음성 0) |
 | 탐지 실증 | TC-DET-01 기준 상태 · TC-DET-04 테스트 IOC — PASS (AVD). TC-DET-02·03 AVD 조작 대기 |
-| 실기기 | **예정** — [미션 A~C와 실기기 공통 점검](PROJECT_STATUS.md#3-내일-할-일): 앱·권한 변화 탐지와 대응, 테스트 IOC, 수집본 변조 탐지, 오프라인·케이블 분리. 미션 D(자체 방어)는 합성 자료로 검증 |
+| 실기기 | **보류(테스트 기기 확보 후 진행)** — [미션 A~C와 실기기 공통 점검](PROJECT_STATUS.md#3-보류--실기기-미션-ad): 앱·권한 변화 탐지와 대응, 테스트 IOC, 수집본 변조 탐지, 오프라인·케이블 분리. 미션 D(자체 방어)는 합성 자료로 검증 |
 
 ## 알려진 제한
 
-- **실기기 미검증**: 공기계 USB 전체 흐름, TC-DET 실기기, 오프라인 실행(TC-SEC-23), 검사 중 케이블 분리(TC-SEC-24)는 다음 단계입니다([PROJECT_STATUS.md](PROJECT_STATUS.md#3-내일-할-일)).
+- **실기기 미검증**: 공기계 USB 전체 흐름, TC-DET 실기기, 오프라인 실행(TC-SEC-23), 검사 중 케이블 분리(TC-SEC-24)는 테스트 기기 확보 후 진행합니다([PROJECT_STATUS.md](PROJECT_STATUS.md#3-보류--실기기-미션-ad)).
 - **탐지 범위**: IOC 기반 탐지라 알려지지 않은 위협은 찾지 못할 수 있습니다. 루트 권한이 필요한 영역, 앱 내부 데이터, 지워진 흔적은 보지 않습니다.
 - **외부 검증 없음**: 제3자 인증·침투 테스트·표준 기관 심사를 받지 않았습니다. 표준 매핑은 자체 해석입니다.
 - **엔진 출처**: Platform-Tools는 Google이 공식 체크섬을 배포하지 않아 최초 해시만 고정했습니다. GitHub 배포물의 체크섬은 배포처와 같은 출처라 독립적이지 않습니다.

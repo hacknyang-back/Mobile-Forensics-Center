@@ -139,7 +139,7 @@ AVD 케이스를 직접 읽어 확인: 늘어난 MEDIUM은 `dumpsys_appops` — 
 
 | ID | AVD 결과 | 근거 | DEVICE |
 |---|---|---|---|
-| TC-DET-01 기준 상태 | **PASS (AVD, ADB 원본 대조)** — 제조사·모델·Android·SDK·보안 패치·빌드 유형 6개 모두 ADB getprop 원본과 일치, 사용자 앱 0 = 원본 0, USB 디버깅 켜짐 = `adb_enabled=1`. 설정 화면과의 대조는 사용자 확인 필요 | 케이스 20261209-072417-37794e | 단계 5 (내일) |
+| TC-DET-01 기준 상태 | **PASS (AVD, ADB 원본 대조)** — 제조사·모델·Android·SDK·보안 패치·빌드 유형 6개 모두 ADB getprop 원본과 일치, 사용자 앱 0 = 원본 0, USB 디버깅 켜짐 = `adb_enabled=1`. 설정 화면과의 대조는 사용자 확인 필요 | 케이스 20261209-072417-37794e | 단계 5 (보류, 기기 확보 후) |
 | TC-DET-02 신규 앱 | **대기** — AVD에 앱 설치가 필요(사용자 조작 또는 사용자 승인 명령). 도구·합성 검증 PASS (synthetic) | `test_det02_new_app_detected_not_malicious` | 단계 5 |
 | TC-DET-03 권한 변경 | **대기** — 접근성/알림 접근 켜기·끄기 사용자 조작 필요. 합성 검증 PASS (synthetic) | `test_det03_accessibility_on_off` | 단계 5 |
 | TC-DET-04 테스트 IOC | **PASS (AVD)** — 양성(`com.google.android.deskclock`, AVD에 설치된 시스템 앱) 30건 일치(aqf_packages, dumpsys_activities/packages/receivers), 음성(`com.hacknyang.test.notinstalled`) 0건. HackNyang 결과: `[테스트 IOC]` 한 항목(근거 30), "침해 지표 일치" 집계 0, IOC-NONE 유지, 요약 판정 주황(빨강 아님), compare `ioc_real=0` | 케이스 20261209-073000-de7040(37794e 복사본에 MVT만 `--iocs`로 재실행, 원본 해시 전후 일치), 원본 출력 `~/HackNyangLab/security/20261209-145019/tcdet04/` | 단계 5 |

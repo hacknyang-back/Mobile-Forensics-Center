@@ -63,9 +63,9 @@
 - R-18 에뮬레이터 판정 오류 시 실기기 경고 약화 — getprop qemu/ranchu 표지만 사용, 실기기에서 확인.
 - 메뉴 경로(Samsung/Google)와 설정 화면 대조는 실기기 미확인.
 
-## 남은 작업 (단계 5, 공기계)
+## 남은 작업 (단계 5, 공기계 — 테스트 기기 확보까지 보류)
 
-미션 정의와 완료 조건은 [PROJECT_STATUS.md](../../PROJECT_STATUS.md#3-내일-할-일).
+미션 정의와 완료 조건은 [PROJECT_STATUS.md](../../PROJECT_STATUS.md#3-보류--실기기-미션-ad).
 
 1. 미션 A: TC-DET-01~03 DEVICE(앱 설치·권한 변경 → 승인된 대응 → 재검사), AVD 02·03
 2. 미션 B: AndroidQF + MVT + 테스트 IOC 양성·음성, TC-DET-04 DEVICE
