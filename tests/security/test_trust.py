@@ -230,7 +230,44 @@ def test_live_scan_stops_on_last_line_even_if_daemon_holds_pipe(tdir, monkeypatc
     monkeypatch.setattr(trust.subprocess, "Popen", fake_popen)
     real_sleep = _t.sleep
     monkeypatch.setattr(trust.time, "sleep", lambda s: real_sleep(min(s, 0.2)))
+    calls = []
+    monkeypatch.setattr(trust, "run", lambda args, timeout, **kw: calls.append(args[1:]))
     cx = trust.Ctx(tdir, tdir / "cases", "192.0.2.1:15555")
     t0 = _t.monotonic()
     lv = trust.live_scan(cx)
-    assert lv["error"] is None and lv["case_id"] == "20261209-000000-abcdef" and _t.monotonic() - t0 < 60
+    assert lv["error"] is None and lv["case_id"] == "20261209-000000-abcdef" and _t.monotonic() - t0 < 90
+    assert calls == [["kill-server"]]  # 남은 adb 서버를 멈춰 strace가 끝나게 함
+
+
+def test_stop_escalates_to_sigkill_when_sigterm_ignored():
+    """strace '-o FILE PROG'는 기본으로 SIGTERM을 막는다(-I3). 그래도 그룹을 반드시 끝낸다."""
+    import subprocess as sp
+    import sys
+    p = sp.Popen([sys.executable, "-c", "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                  "print('ready', flush=True); time.sleep(60)"], stdout=sp.PIPE, text=True, start_new_session=True)
+    p.stdout.readline()
+    trust._stop(p, trust.signal.SIGTERM, grace=1)
+    assert p.poll() is not None
+
+
+def test_live_scan_error_blocks_dependents_and_stops_capture(tdir, monkeypatch):
+    import subprocess as sp
+    import sys
+    caps = []
+    real_popen = sp.Popen
+
+    def fake_popen(args, **kw):
+        if args[0] == "strace" and "-I2" in args:  # 검사 실행만 실패(버전 조회 strace -V는 통과)
+            raise OSError("strace 실행 실패")
+        if args[0] != "dumpcap" and args[0] != "sg":
+            return real_popen(args, **kw)
+        p = real_popen([sys.executable, "-c", "import time; time.sleep(60)"], **kw)
+        caps.append(p)
+        return p
+    monkeypatch.setattr(trust.subprocess, "Popen", fake_popen)
+    real_sleep = trust.time.sleep
+    monkeypatch.setattr(trust.time, "sleep", lambda s: real_sleep(0.1))
+    cx = trust.Ctx(tdir, tdir / "cases", "192.0.2.1:15555")
+    assert trust.c_behavior(cx)["status"] == "BLOCKED"
+    assert trust.c_network(cx)["status"] == "BLOCKED" and trust.c_integrity(cx)["status"] == "BLOCKED"
+    assert caps and all(c.poll() is not None for c in caps)  # 캡처가 남지 않음

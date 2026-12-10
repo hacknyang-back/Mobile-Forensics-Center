@@ -528,33 +528,67 @@ def live_scan(cx: Ctx) -> dict:
     if cap.poll() is not None:
         cx.live["error"] = "패킷 캡처 시작 실패(dumpcap 권한)"
         return cx.live
+    try:
+        cx.live.update(_traced_scan(cx, cap, scan_pcap, st))
+    except Exception as e:  # 실패는 network·integrity도 BLOCKED로(이전: KeyError로 연쇄 실패)
+        cx.live["error"] = f"실제 검사 실행 오류({type(e).__name__})"
+        return cx.live
+    finally:
+        _stop(cap, signal.SIGINT)  # 어떤 경우에도 캡처를 남겨 두지 않는다
+    base = _capture(base_pcap, cx.live["seconds"])
+    try:
+        base.wait(cx.live["seconds"] + 60)
+    finally:
+        _stop(base, signal.SIGINT)
+    cx.live.update(strace=st, scan_pcap=scan_pcap, base_pcap=base_pcap)
+    return cx.live
+
+
+def _stop(p: subprocess.Popen, sig: int, grace: float = 20) -> None:
+    """프로세스 그룹에 sig → grace초 안에 안 끝나면 SIGKILL."""
+    if p.poll() is not None:
+        return
+    for s_ in (sig, signal.SIGKILL):
+        try:
+            os.killpg(p.pid, s_)
+        except ProcessLookupError:
+            return
+        try:
+            p.wait(grace)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def _traced_scan(cx: Ctx, cap: subprocess.Popen, scan_pcap: Path, st: Path) -> dict:
     t0 = time.monotonic()
-    p = subprocess.Popen(["strace", "-f", "-qq", "-e", "trace=execve,connect,bind", "-o", str(st), sys.executable,
-                          "-m", "hacknyang.scan", "scan", "--consent", "--connect", cx.connect, "--cases-root",
-                          str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                         start_new_session=True)
+    # -I2: strace는 '-o FILE PROG' 형태에서 기본으로 SIGTERM을 막는다(-I3). 끝낼 수 있게 풀어 둔다
+    p = subprocess.Popen(["strace", "-I2", "-f", "-qq", "-e", "trace=execve,connect,bind", "-o", str(st),
+                          sys.executable, "-m", "hacknyang.scan", "scan", "--consent", "--connect", cx.connect,
+                          "--cases-root", str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, start_new_session=True)
     lines: list[str] = []
     # 검사 중 다시 뜬 adb 서버 데몬이 stdout 파이프를 물고 strace도 그 데몬을 기다리므로, EOF가 아니라
-    # 검사의 마지막 줄("요약: …")로 끝을 안다. 그 뒤 strace 세션(남은 adb 서버 포함)을 직접 끝낸다.
+    # 검사의 마지막 줄("요약: …")로 끝을 안다. 그 뒤 adb 서버를 멈춰(kill-server, 기기 상태 변경 아님) strace가 끝나게 한다.
     threading.Thread(target=lambda: [lines.append(ln.rstrip()) for ln in p.stdout], daemon=True).start()
     deadline = t0 + 5400
-    while time.monotonic() < deadline and p.poll() is None and not any(ln.startswith("요약: ") or "summary.json을 쓰지 못했습니다" in ln
-                                                                          for ln in lines):
-        time.sleep(2)
     try:
-        p.wait(15)
-    except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGTERM)
-        p.wait(20)
-    dur = int(time.monotonic() - t0)
-    os.killpg(cap.pid, signal.SIGINT)
-    cap.wait(30)
+        while time.monotonic() < deadline and p.poll() is None and not any(
+                ln.startswith("요약: ") or "summary.json을 쓰지 못했습니다" in ln for ln in lines):
+            time.sleep(2)
+        dur = int(time.monotonic() - t0)
+        if p.poll() is None:
+            from .engines import engine_paths
+            run([str(engine_paths()["adb"]), "kill-server"], 30)
+            try:
+                p.wait(30)
+            except subprocess.TimeoutExpired:
+                pass
+    finally:
+        _stop(p, signal.SIGTERM)
     (cx.raw / "scan-console.txt").write_text("\n".join(lines) + "\n")
     case_id = next((ln.rsplit(" ", 1)[-1] for ln in lines if ln.startswith("HackNyang MFC — 케이스 ")), None)
-    base = _capture(base_pcap, dur)
-    base.wait(dur + 60)
-    cx.live.update(case_id=case_id, seconds=dur, strace=st, scan_pcap=scan_pcap, base_pcap=base_pcap)
-    return cx.live
+    return {"case_id": case_id, "seconds": dur}
 
 
 def c_behavior(cx: Ctx) -> dict:

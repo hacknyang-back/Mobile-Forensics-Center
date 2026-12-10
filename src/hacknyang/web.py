@@ -32,7 +32,9 @@ STATIC = Path(__file__).parent / "static"
 COOKIE = "hn_session"
 CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; "
        "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-REPORT_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+# 보고서: 스크립트 없음, 인라인 <style> 하나만 해시로 허용('unsafe-inline' 대신, ZAP 10055), 프레임 삽입 금지
+REPORT_CSP = ("default-src 'none'; img-src data:; style-src '{style}'; base-uri 'none'; form-action 'none'; "
+              "frame-ancestors 'none'")
 EVIDENCE_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
 SCAN_TIMEOUT = 3600 + 1800 + 900  # androidqf + mvt 기본 timeout + 여유
 ENGINE_ROLE = {"adb": "ADB — Google 공식 Android 도구", "androidqf": "AndroidQF — MVT 프로젝트 수집 도구",
@@ -126,7 +128,14 @@ def device_status(connect: str | None, props: bool = False) -> dict:
 def render_report(n: Normalized) -> str:
     css = (STATIC / "app.css").read_text("utf-8")
     logo = base64.b64encode((STATIC / "sentinel-mark.png").read_bytes()).decode()
-    return env.get_template("report.html").render(n=n, css=css, logo=logo, csp=REPORT_CSP)
+    return env.get_template("report.html").render(n=n, css=css, logo=logo, csp=report_csp(css))
+
+
+def report_csp(css: str | None = None) -> str:
+    """보고서 CSP: 보고서에 넣는 CSS(<style> 내용)의 SHA-256만 허용."""
+    css = css if css is not None else (STATIC / "app.css").read_text("utf-8")
+    h = base64.b64encode(hashlib.sha256(css.encode()).digest()).decode()
+    return REPORT_CSP.format(style=f"sha256-{h}")
 
 
 def create_app(root: Path, port: int, token: str, connect: str | None = None) -> FastAPI:
@@ -314,7 +323,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         if n is None:
             return Response("not found", status_code=404)
         resp = HTMLResponse(render_report(n))
-        resp.headers["Content-Security-Policy"] = REPORT_CSP
+        resp.headers["Content-Security-Policy"] = report_csp()
         return resp
 
     @app.post("/cases/{case_id}/report")

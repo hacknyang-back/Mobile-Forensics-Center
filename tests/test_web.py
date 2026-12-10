@@ -152,6 +152,23 @@ def test_report_self_contained_escaped_masked(env):
     assert "1234-5678" not in html
 
 
+def test_report_csp_hashes_its_only_style_block(env):
+    """보고서 CSP: 'unsafe-inline' 없이 <style> 내용의 SHA-256만, frame-ancestors 'none'(ZAP 10055 Medium 2건 수정)."""
+    import base64
+    import hashlib
+    client, case, _ = env
+    login(client)
+    r = client.get(f"/cases/{case.name}/report")
+    csp = r.headers["content-security-policy"]
+    assert "unsafe-inline" not in csp and "frame-ancestors 'none'" in csp and "script-src" not in csp
+    styles = re.findall(r"<style>(.*?)</style>", r.text, re.S)
+    assert len(styles) == 1 and ' style="' not in r.text
+    h = base64.b64encode(hashlib.sha256(styles[0].encode()).digest()).decode()
+    assert f"'sha256-{h}'" in csp
+    meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', r.text).group(1)
+    assert f"sha256-{h}" in meta  # 저장한 파일을 열 때도 같은 정책
+
+
 def test_report_saved_into_case(env):
     client, case, _ = env
     login(client)
