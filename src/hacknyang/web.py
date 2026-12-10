@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, PackageLoader
 
@@ -128,7 +128,7 @@ def device_status(connect: str | None, props: bool = False) -> dict:
 def render_report(n: Normalized) -> str:
     css = (STATIC / "app.css").read_text("utf-8")
     logo = base64.b64encode((STATIC / "sentinel-mark.png").read_bytes()).decode()
-    return env.get_template("report.html").render(n=n, css=css, logo=logo, csp=report_csp(css))
+    return env.get_template("report.html").render(n=n, css=css, logo=logo, csp=report_csp(css).replace("; frame-ancestors 'none'", ""))  # meta에서는 frame-ancestors 무시됨(헤더에만)
 
 
 def report_csp(css: str | None = None) -> str:
@@ -155,23 +155,23 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     @app.middleware("http")
     async def guard(request: Request, call_next):
         if request.headers.get("host") not in hosts:  # DNS rebinding
-            return Response("bad host", status_code=400)
+            return PlainTextResponse("bad host", status_code=400)
         if request.method not in ("GET", "POST"):
-            return Response("method not allowed", status_code=405)
+            return PlainTextResponse("method not allowed", status_code=405)
         if request.method == "POST":  # CSRF 1차: Origin. 2차: 각 라우트의 폼 CSRF 토큰(form_of)
             origin = request.headers.get("origin")
             # 브라우저는 Referrer-Policy가 no-referrer면 폼 POST에 "Origin: null"을 보낸다(Fetch 표준).
             # null/누락은 Sec-Fetch-Site: same-origin일 때만 통과시키고, 이 경우도 CSRF 토큰이 필수다.
             same_site = request.headers.get("sec-fetch-site") == "same-origin"
             if origin not in origins and not (origin in (None, "null") and same_site):
-                return Response("bad origin", status_code=403)
+                return PlainTextResponse("bad origin", status_code=403)
         if request.url.path == "/" and "token" in request.query_params:
             if not secrets.compare_digest(request.query_params["token"], token):
-                return Response("invalid token", status_code=403)
+                return PlainTextResponse("invalid token", status_code=403)
             resp = RedirectResponse("/", status_code=303)
             resp.set_cookie(COOKIE, token, httponly=True, samesite="strict", path="/")
         elif not secrets.compare_digest(request.cookies.get(COOKIE, ""), token):
-            return Response("시작 시 터미널에 표시된 주소로 접속하세요", status_code=401)
+            return PlainTextResponse("시작 시 터미널에 표시된 주소로 접속하세요", status_code=401)
         else:
             resp = await call_next(request)
         resp.headers.setdefault("Content-Security-Policy", CSP)  # 보고서·증거는 라우트가 정한 더 좁은 CSP 유지
@@ -221,7 +221,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     def history(verdict: str = "", date_from: str = "", date_to: str = ""):
         bad = (verdict and verdict not in LEVELS) or any(d and not DATE_RE.fullmatch(d) for d in (date_from, date_to))
         if bad:
-            return Response("bad filter", status_code=400)
+            return PlainTextResponse("bad filter", status_code=400)
         cases = list_cases(root)
         shown = console.filter_cases(cases, verdict or None, date_from or None, date_to or None)
         return nav_page("cases.html", "cases", cases=shown, total=len(cases),
@@ -231,7 +231,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     def compare_cases(a: str = "", b: str = ""):
         ca, cb = case_or_404(a), case_or_404(b)
         if ca is None or cb is None or a == b:
-            return Response("두 개의 서로 다른 케이스를 고르세요", status_code=400)
+            return PlainTextResponse("두 개의 서로 다른 케이스를 고르세요", status_code=400)
         return nav_page("compare.html", "cases", a=a, b=b, r=comparemod.compare(ca, cb))
 
     @app.get("/reports")
@@ -255,7 +255,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         """trust.yaml에 기록된 가린 증거만(파일 이름 allowlist·해시 일치·가리지 못한 값 없음). HTML은 sandbox CSP."""
         found = trustmod.evidence_file(name)
         if found is None:
-            return Response("not found", status_code=404)
+            return PlainTextResponse("not found", status_code=404)
         path, text = found
         if path.suffix == ".html":
             resp = HTMLResponse(text)
@@ -271,7 +271,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     async def start_scan(request: Request):
         form = await form_of(request)
         if form is None:
-            return Response("bad csrf token", status_code=403)
+            return PlainTextResponse("bad csrf token", status_code=403)
         if form.get("consent") != ["yes"]:
             return page("message.html", title="동의가 필요합니다", text="동의 항목을 확인해야 검사를 시작합니다.")
         console.audit(root, "consent")
@@ -306,10 +306,10 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     async def run_analyze(case_id: str, request: Request):
         """기존 케이스 재분석: 고정 코드(analyze)만 실행, 입력은 검증된 케이스 ID뿐."""
         if await form_of(request) is None:
-            return Response("bad csrf token", status_code=403)
+            return PlainTextResponse("bad csrf token", status_code=403)
         case = case_or_404(case_id)
         if case is None:
-            return Response("not found", status_code=404)
+            return PlainTextResponse("not found", status_code=404)
         if job.running and job.case_id() == case_id:
             return page("message.html", title="검사 중", text="검사가 끝난 뒤 결과가 자동으로 분석됩니다.")
         analyze.write(case, analyze.analyze(case))
@@ -321,7 +321,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         case = case_or_404(case_id)
         n = load_normalized(case) if case else None
         if n is None:
-            return Response("not found", status_code=404)
+            return PlainTextResponse("not found", status_code=404)
         resp = HTMLResponse(render_report(n))
         resp.headers["Content-Security-Policy"] = report_csp()
         return resp
@@ -329,11 +329,11 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     @app.post("/cases/{case_id}/report")
     async def save_report(case_id: str, request: Request):
         if await form_of(request) is None:
-            return Response("bad csrf token", status_code=403)
+            return PlainTextResponse("bad csrf token", status_code=403)
         case = case_or_404(case_id)
         n = load_normalized(case) if case else None
         if n is None:
-            return Response("not found", status_code=404)
+            return PlainTextResponse("not found", status_code=404)
         out = casemod.safe_join(case, "report", "report.html")
         out.unlink(missing_ok=True)
         casemod.write_private(out, render_report(n).encode())

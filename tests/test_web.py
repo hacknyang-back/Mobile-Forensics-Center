@@ -166,7 +166,14 @@ def test_report_csp_hashes_its_only_style_block(env):
     h = base64.b64encode(hashlib.sha256(styles[0].encode()).digest()).decode()
     assert f"'sha256-{h}'" in csp
     meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', r.text).group(1)
-    assert f"sha256-{h}" in meta  # 저장한 파일을 열 때도 같은 정책
+    assert f"sha256-{h}" in meta and "frame-ancestors" not in meta  # 저장 파일도 같은 정책(meta에선 무효 지시어 제외)
+
+
+def test_error_responses_have_content_type(env):
+    client, _, _ = env
+    login(client)
+    r = client.get("/trust/evidence/zap-plan.yaml")
+    assert r.status_code == 404 and r.headers["content-type"].startswith("text/plain")
 
 
 def test_report_saved_into_case(env):
