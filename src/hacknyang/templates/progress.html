@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% import "_ui.html" as U %}
 {% block title %}검사 진행 — HackNyang MFC{% endblock %}
 {% block body %}
-<h1 class="page">검사 진행</h1>
+{{ U.head("검사 진행") }}
 <section class="card">
-  <p id="state" role="status" aria-live="polite">상태 확인 중…</p>
+  <p id="state" class="state" role="status" aria-live="polite">상태 확인 중…</p>
   <ol class="steps" id="steps">
     <li data-key="[엔진]"><b>검사 도구 확인</b><span>ADB·AndroidQF·MVT가 검증된 버전인지, IOC가 최신인지 확인합니다.</span></li>
     <li data-key="[기기]"><b>기기 연결 확인</b><span>기기가 1대 연결되어 있고 USB 디버깅이 허용됐는지 봅니다.</span></li>

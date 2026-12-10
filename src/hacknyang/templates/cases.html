@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% import "_ui.html" as U %}
+
 {% block title %}검사 기록 · HackNyang MFC{% endblock %}
 {% block body %}
-<h1 class="page">검사 기록</h1>
+{% call U.head("검사 기록", "두 검사를 골라 앱 설치나 권한이 어떻게 바뀌었는지 비교할 수 있습니다.") %}<a class="btn" href="/new">{{ U.icon("radar") }}새 검사</a>{% endcall %}
 <section class="card">
   <form method="get" action="/cases" class="filters">
     <label>판정 <select name="verdict">
@@ -10,35 +12,38 @@
     </select></label>
     <label>시작일 <input type="date" name="date_from" value="{{ f.date_from }}"></label>
     <label>종료일 <input type="date" name="date_to" value="{{ f.date_to }}"></label>
-    <button type="submit">적용</button> <a href="/cases">초기화</a>
+    <button type="submit" class="secondary">적용</button> <a class="btn secondary" href="/cases">초기화</a>
+    <span class="muted n">{{ cases|length }}건 표시 / 전체 {{ total }}건</span>
   </form>
-  <p class="muted">{{ cases|length }}건 표시 / 전체 {{ total }}건</p>
 </section>
-
 <section class="card">
   {% if cases %}
   <form method="get" action="/cases/compare">
-  <div class="scroll"><table>
-    <tr><th>변경 전</th><th>변경 후</th><th>시각</th><th>케이스</th><th>판정</th><th>검사 상태</th><th>항목</th></tr>
-    {% for c in cases %}
+  <div class="scroll"><table class="mid stack cases">
+    <thead><tr><th>변경 전</th><th>변경 후</th><th>시각</th><th>케이스</th><th>판정</th><th>검사 상태</th><th>항목 구성</th></tr></thead>
+    <tbody>{% for c in cases %}
     <tr>
-      <td><input type="radio" name="a" value="{{ c.id }}" aria-label="변경 전 {{ c.id }}"{% if not c.analyzed %} disabled{% endif %}></td>
-      <td><input type="radio" name="b" value="{{ c.id }}" aria-label="변경 후 {{ c.id }}"{% if not c.analyzed %} disabled{% endif %}></td>
-      <td>{{ c.time }}</td>
-      <td><a href="/cases/{{ c.id }}">{{ c.id }}</a>{% if c.mode in MODE_LABEL %} <span class="pill s5">{{ MODE_LABEL[c.mode] }}</span>{% endif %}</td>
-      <td>{% if c.level %}<span class="lvl lv-{{ c.level }}">{{ c.label }}</span>{% else %}-{% endif %}</td>
-      <td>{{ c.overall }}</td>
-      <td>{% for k, v in c.counts.items() %}<span class="pill {{ status_class(k) }}">{{ k }} {{ v }}</span> {% endfor %}</td>
+      <td data-label="변경 전"><input type="radio" name="a" value="{{ c.id }}" aria-label="변경 전 {{ c.id }}"{% if not c.analyzed %} disabled{% endif %}></td>
+      <td data-label="변경 후"><input type="radio" name="b" value="{{ c.id }}" aria-label="변경 후 {{ c.id }}"{% if not c.analyzed %} disabled{% endif %}></td>
+      <td class="nw" data-label="시각">{{ c.time }}</td>
+      <td data-label="케이스"><span><a class="id" href="/cases/{{ c.id }}">{{ c.id }}</a>{% if c.mode in MODE_LABEL %} <span class="pill tag">{{ MODE_LABEL[c.mode] }}</span>{% endif %}</span></td>
+      <td data-label="판정"><span>{{ U.level(c) }}</span></td>
+      <td class="nw" data-label="검사 상태">{{ OVERALL.get(c.overall, c.overall) }}</td>
+      <td data-label="항목 구성">{{ U.mix(c.counts) if c.counts else '-' }}</td>
     </tr>
-    {% endfor %}
+    {% endfor %}</tbody>
   </table></div>
-  <p><button type="submit">선택한 두 케이스 비교</button> <span class="muted">변경 전·후를 하나씩 고르세요(앱 설치·권한 변경 전후 비교, TC-DET).</span></p>
+  <div class="row"><button type="submit">{{ U.icon("git-compare") }}선택한 두 케이스 비교</button> <span class="muted">변경 전과 변경 후를 하나씩 고르세요.</span></div>
   </form>
-  {% for c in cases if not c.analyzed %}
-    {% if loop.first %}<h3>분석 결과 없는 케이스</h3>{% endif %}
-    <p>{{ c.id }} <form class="inline" method="post" action="/cases/{{ c.id }}/analyze">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">분석하기</button></form></p>
-  {% endfor %}
-  {% else %}<p class="muted">조건에 맞는 검사 기록이 없습니다.</p>{% endif %}
+  {% else %}
+  {% if total %}{% call U.empty("history", "조건에 맞는 검사가 없습니다", "판정이나 기간을 바꿔 보세요.") %}<a class="btn secondary" href="/cases">조건 초기화</a>{% endcall %}
+  {% else %}{% call U.empty("history", "검사 기록이 없습니다", "첫 검사를 마치면 여기에 쌓입니다.") %}<a class="btn" href="/new">새 검사</a>{% endcall %}{% endif %}
+  {% endif %}
 </section>
+{% for c in cases if not c.analyzed %}
+{% if loop.first %}<section class="card quiet"><h2>분석 결과 없는 케이스</h2><div class="scroll"><table class="mid"><tbody>{% endif %}
+  <tr><td class="id">{{ c.id }}</td><td class="act"><form class="inline" method="post" action="/cases/{{ c.id }}/analyze">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="small secondary">분석하기</button></form></td></tr>
+{% if loop.last %}</tbody></table></div></section>{% endif %}
+{% endfor %}
 {% endblock %}

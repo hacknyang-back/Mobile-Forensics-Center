@@ -13,7 +13,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
@@ -30,7 +30,7 @@ from .scan import CONSENT_TEXT
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "hn_session"
-CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; "
+CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; "
        "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 # 보고서: 스크립트 없음, 인라인 <style> 하나만 해시로 허용('unsafe-inline' 대신, ZAP 10055), 프레임 삽입 금지
 REPORT_CSP = ("default-src 'none'; img-src data:; style-src '{style}'; base-uri 'none'; form-action 'none'; "
@@ -42,12 +42,19 @@ ENGINE_ROLE = {"adb": "ADB — Google 공식 Android 도구", "androidqf": "Andr
 
 env = Environment(loader=PackageLoader("hacknyang", "templates"), autoescape=True)  # 13.5
 env.globals.update(STATUSES=STATUSES, status_class=lambda s: f"s{STATUSES.index(s)}", ENGINE_ROLE=ENGINE_ROLE)
-NAV = [("/", "overview", "개요"), ("/devices", "devices", "기기"), ("/new", "new", "새 검사"),
-       ("/cases", "cases", "검사 기록"), ("/reports", "reports", "보고서"), ("/rules", "rules", "탐지 규칙·IOC"),
-       ("/engines", "engines", "엔진"), ("/trust", "trust", "Trust Center"), ("/audit", "audit", "감사 로그")]
+NAV = [{"href": h, "key": k, "label": label, "icon": icon, "group_no": no, "group": ("점검", "탐지 기준", "신뢰")[no]} for h, k, label, icon, no in (
+    ("/", "overview", "개요", "layout-dashboard", 0), ("/devices", "devices", "기기", "smartphone", 0),
+    ("/new", "new", "새 검사", "radar", 0), ("/cases", "cases", "검사 기록", "history", 0),
+    ("/reports", "reports", "보고서", "file-text", 0), ("/rules", "rules", "탐지 규칙·IOC", "shield-alert", 1),
+    ("/engines", "engines", "엔진", "cpu", 1), ("/trust", "trust", "Trust Center", "shield-check", 2),
+    ("/audit", "audit", "감사 로그", "scroll-text", 2))]
+THEMES = ("auto", "light", "dark")
+OVERALL = {"completed": "완료", "partial": "일부 실패", "failed": "실패"}
 LEVELS = {"green": "알려진 위협 없음", "orange": "확인할 것 있음", "red": "즉시 조치 필요", "none": "분석 결과 없음"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-env.globals.update(NAV=NAV, LEVELS=LEVELS, MODE_LABEL=console.MODE_LABEL)
+THEME_BACK_RE = re.compile(r"^/(?:cases/\d{8}-\d{6}-[0-9a-f]{6}|cases/compare|progress|" + "|".join(m["href"][1:] for m in NAV) + r")$")
+env.globals.update(NAV=NAV, LEVELS=LEVELS, OVERALL=OVERALL, MODE_LABEL=console.MODE_LABEL)
+env.filters["num"] = lambda v: f"{v:,}" if isinstance(v, int) else v
 
 
 class ScanJob:
@@ -145,6 +152,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     origins = {f"http://{h}" for h in hosts}
     # 폼 CSRF 토큰: 세션 토큰에서 파생(쿠키 값 자체를 HTML에 넣지 않음)
     csrf = hmac.new(token.encode(), b"hacknyang-csrf", hashlib.sha256).hexdigest()
+    prefs = {"theme": "auto"}  # shortcut: 사용자 한 명의 로컬 세션이라 메모리에만 둔다(재시작하면 자동), 여러 명이 쓰면 쿠키로
 
     async def form_of(request: Request) -> dict[str, list[str]] | None:
         """POST 본문 → 폼. CSRF 토큰이 맞지 않으면 None. 모든 POST 라우트가 호출한다."""
@@ -176,11 +184,12 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
             resp = await call_next(request)
         resp.headers.setdefault("Content-Security-Policy", CSP)  # 보고서·증거는 라우트가 정한 더 좁은 CSP 유지
         resp.headers.update({"X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
-                             "Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+                             "Cache-Control": "private, max-age=86400" if request.url.path.startswith("/static/fonts/")
+                             else "no-store", "X-Frame-Options": "DENY"})  # 글꼴(2 MB)만 캐시, 나머지는 저장 안 함
         return resp
 
     def page(name: str, **kw) -> HTMLResponse:
-        return HTMLResponse(env.get_template(name).render(csrf=csrf, **kw))
+        return HTMLResponse(env.get_template(name).render(csrf=csrf, theme=prefs["theme"], running=job.running, **kw))
 
     def case_or_404(case_id: str) -> Path | None:
         try:
@@ -193,7 +202,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     idle = {"ok": None, "text": "검사 중에는 기기를 조회하지 않습니다(ADB·AndroidQF 병렬 금지)", "devices": [], "target": None}
 
     def nav_page(name: str, nav: str, **kw) -> HTMLResponse:
-        return page(name, nav=nav, running=job.running, **kw)
+        return page(name, nav=nav, **kw)
 
     @app.get("/")
     def index():
@@ -273,19 +282,32 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         if form is None:
             return PlainTextResponse("bad csrf token", status_code=403)
         if form.get("consent") != ["yes"]:
-            return page("message.html", title="동의가 필요합니다", text="동의 항목을 확인해야 검사를 시작합니다.")
+            return nav_page("message.html", "new", title="동의가 필요합니다", text="동의 항목을 확인해야 검사를 시작합니다.")
         console.audit(root, "consent")
         args = [sys.executable, "-m", "hacknyang.scan", "scan", "--consent", "--cases-root", str(root)]
         if connect:
             args += ["--connect", connect]
         if not job.start(args):
             console.audit(root, "scan_refused")
-            return page("message.html", title="이미 검사 중입니다", text="진행 중인 검사가 끝난 뒤 다시 시작하세요.")
+            return nav_page("message.html", "new", title="이미 검사 중입니다", text="진행 중인 검사가 끝난 뒤 다시 시작하세요.")
         return RedirectResponse("/progress", status_code=303)
+
+    @app.post("/theme")
+    async def set_theme(request: Request):
+        form = await form_of(request)
+        if form is None:
+            return PlainTextResponse("bad csrf token", status_code=403)
+        theme = form.get("theme", [""])[0]
+        if theme not in THEMES:
+            return PlainTextResponse("bad theme", status_code=400)
+        prefs["theme"] = theme
+        ref = urlsplit(request.headers.get("referer", ""))  # 보던 화면으로. 아는 GET 화면이 아니면 개요로(열린 리다이렉트 방지)
+        ok = ref.netloc in hosts and THEME_BACK_RE.fullmatch(ref.path)
+        return RedirectResponse(ref.path + (f"?{ref.query}" if ref.query else "") if ok else "/", status_code=303)
 
     @app.get("/progress")
     def progress():
-        return page("progress.html")
+        return nav_page("progress.html", "new")
 
     @app.get("/api/status")
     def status():
@@ -297,10 +319,10 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         case = case_or_404(case_id)
         n = load_normalized(case) if case else None
         if n is None:
-            return page("message.html", title="분석 결과 없음",
+            return nav_page("message.html", "cases", title="분석 결과 없음",
                         text="이 케이스는 아직 분석되지 않았습니다(예전 버전으로 검사한 케이스).",
                         analyze_id=case_id if case else None)
-        return page("case.html", n=n)
+        return nav_page("case.html", "cases", n=n)
 
     @app.post("/cases/{case_id}/analyze")
     async def run_analyze(case_id: str, request: Request):
@@ -311,7 +333,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         if case is None:
             return PlainTextResponse("not found", status_code=404)
         if job.running and job.case_id() == case_id:
-            return page("message.html", title="검사 중", text="검사가 끝난 뒤 결과가 자동으로 분석됩니다.")
+            return nav_page("message.html", "cases", title="검사 중", text="검사가 끝난 뒤 결과가 자동으로 분석됩니다.")
         analyze.write(case, analyze.analyze(case))
         console.audit(root, "analyze", case_id)
         return RedirectResponse(f"/cases/{case_id}", status_code=303)
@@ -338,7 +360,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         out.unlink(missing_ok=True)
         casemod.write_private(out, render_report(n).encode())
         console.audit(root, "report_save", n.case_id)
-        return page("message.html", title="보고서 저장됨", text=f"케이스 {n.case_id}의 report/report.html에 저장했습니다.",
+        return nav_page("message.html", "reports", title="보고서 저장됨", text=f"케이스 {n.case_id}의 report/report.html에 저장했습니다.",
                     back=f"/cases/{n.case_id}")
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")

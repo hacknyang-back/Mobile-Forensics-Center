@@ -1,29 +1,30 @@
 {% extends "base.html" %}
+{% import "_ui.html" as U %}
+
 {% import "_findings.html" as F %}
 {% block title %}{{ n.case_id }} — HackNyang MFC{% endblock %}
 {% block body %}
+{% call U.head("검사 결과", n.case_id) %}
+<a class="btn secondary" href="/cases/{{ n.case_id }}/report">{{ U.icon("eye") }}보고서 보기</a>
+<form class="noprint" method="post" action="/cases/{{ n.case_id }}/report"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ U.icon("download") }}보고서 저장</button></form>
+{% endcall %}
 {{ F.verdict(n) }}
 {{ F.engine_line(n) }}
 <details class="more">
-<summary>자세히 보기 (항목별 근거 · 엔진 · 보고서)</summary>
+<summary>자세히 보기 (항목별 근거와 엔진)</summary>
 <section class="card">
-  <h2>검사 결과 — {{ n.case_id }}</h2>
-  {% if n.mode == "dry-run" %}<p class="notice">합성 픽스처로 만든 결과입니다. 실제 기기 검사 결과가 아닙니다.</p>{% endif %}
-  <p>검사 상태: <b>{{ n.overall }}</b> · 기기: {{ n.device.manufacturer or "?" }} {{ n.device.model or "?" }}, Android {{ n.device.android or "?" }}, 보안 패치 {{ n.device.security_patch or "?" }}</p>
+  <h2>항목 요약</h2>
+  {% if n.mode == "dry-run" %}<p class="notice warn">합성 픽스처로 만든 결과입니다. 실제 기기 검사 결과가 아닙니다.</p>{% endif %}
+  <p>검사 상태 <b>{{ OVERALL.get(n.overall, n.overall) }}</b>, {{ n.device.manufacturer or "?" }} {{ n.device.model or "?" }}, Android {{ n.device.android or "?" }}, 보안 패치 {{ n.device.security_patch or "?" }}</p>
   {{ F.counts(n) }}
   <p class="notice">IOC가 발견되지 않았다는 것이 감염되지 않았다는 뜻은 아닙니다. 상태는 점수가 아니라 확인이 필요한 정도를 나타냅니다.</p>
-  <form class="noprint" method="post" action="/cases/{{ n.case_id }}/report">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <a class="btn" href="/cases/{{ n.case_id }}/report">보고서 보기</a>
-    <button type="submit">보고서 저장</button>
-  </form>
 </section>
 {{ F.body(n) }}
 <section class="card">
   <h2>사용 엔진</h2>
-  <table>
+  <table><tbody>
     {% for k, v in n.engines.items() %}<tr><td>{{ ENGINE_ROLE.get(k, k) }}</td><td>{{ v or "확인 실패" }}</td></tr>{% endfor %}
-  </table>
+  </tbody></table>
 </section>
 </details>
 {% endblock %}

@@ -13,9 +13,8 @@
   <img src="data:image/png;base64,{{ logo }}" alt="Sentinel">
   <div>
     <div class="name">HackNyang <b>MFC</b> 종합 보고서</div>
-    <div class="sub">Sentinel · Mobile Forensics Center</div>
+    <div class="sub">Mobile Forensics Center</div>
   </div>
-  <span class="badge">모바일·포렌식</span>
 </header>
 <main>
 {{ F.verdict(n) }}
@@ -23,31 +22,31 @@
 <h2 class="pagebreak">자세히 보기</h2>
 <section class="card">
   <h2>1. 검사 개요</h2>
-  <table>
+  <table><tbody>
     <tr><th>케이스 ID</th><td>{{ n.case_id }}</td></tr>
     <tr><th>보고서 생성</th><td>{{ n.generated }}</td></tr>
     <tr><th>목적</th><td>기기의 보안 설정·권한·침해 흔적 점검</td></tr>
     <tr><th>동의 기록</th><td>케이스 디렉터리의 consent.json</td></tr>
-    <tr><th>검사 상태</th><td>{{ n.overall }}{% if n.mode == "dry-run" %} — 합성 픽스처 결과(실제 기기 검사 아님){% endif %}</td></tr>
-  </table>
+    <tr><th>검사 상태</th><td>{{ OVERALL.get(n.overall, n.overall) }}{% if n.mode == "dry-run" %} — 합성 픽스처 결과(실제 기기 검사 아님){% endif %}</td></tr>
+  </tbody></table>
 </section>
 <section class="card">
   <h2>2. 대상 기기</h2>
-  <table>
+  <table><tbody>
     <tr><th>제조사 · 모델</th><td>{{ n.device.manufacturer or "확인 실패" }} {{ n.device.model or "" }}</td></tr>
     <tr><th>Android · SDK</th><td>{{ n.device.android or "?" }} · {{ n.device.sdk or "?" }}</td></tr>
     <tr><th>보안 패치</th><td>{{ n.device.security_patch or "확인 실패" }}</td></tr>
     <tr><th>빌드 유형</th><td>{{ n.device.build_type or "?" }}</td></tr>
     <tr><th>시리얼</th><td>보고서에 기록하지 않음</td></tr>
-  </table>
+  </tbody></table>
 </section>
 <section class="card">
   <h2>3~5. 엔진 · 수집 프로필 · 검사 범위</h2>
-  <table>
+  <table><tbody>
     {% for k, v in n.engines.items() %}<tr><th>{{ ENGINE_ROLE.get(k, k) }}</th><td>{{ v or "확인 실패" }}</td></tr>{% endfor %}
     <tr><th>AndroidQF 수집 프로필</th><td>백업 없음, APK 사본 없음 (공식 1.8.3 대화형 질문에 자동 응답)</td></tr>
     <tr><th>검사 단계</th><td>{% for k, v in n.stages.items() %}{{ k }}={{ v }} {% endfor %}</td></tr>
-  </table>
+  </tbody></table>
 </section>
 <section class="card">
   <h2>6. 종합 결과</h2>

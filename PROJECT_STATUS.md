@@ -14,6 +14,7 @@
 | 콘솔 확장 | 9개 메뉴, 엔진 lock·engines check/verify, Trust Center | PASS (AVD + synthetic) |
 | 신뢰 근거 | MVT 환경 무결성(RECORD + PyPI wheel 해시), `trust verify` 자동 생성, 증거 링크·표준 매핑, SBOM·체크섬 | PASS (AVD + synthetic) |
 | Trust Center 근거 | `trust verify` 10/10 PASS(2026-12-10, 커밋 `3602037`, 실제 AVD 검사 포함), 테스트 262개 통과, 화면 스크린샷 8장(`docs/screenshots/`) | VERIFIED (AVD) |
+| UI 리디자인 | 9개 화면·보고서, 다크 모드, 420px 모바일, 글꼴·아이콘 내장. 기존 보안 테스트는 고치지 않고 통과. 전후 캡처 [`docs/ui/`](docs/ui/README.md) | VERIFIED (AVD 자료, 헤드리스 Firefox) |
 
 ## 2. 진행 중
 
@@ -24,10 +25,6 @@
 | 표준 매핑 | OWASP ASVS 4.0.3·NIST SP 800-101 Rev.1 원문 대조 완료, 틀린 매핑 수정([근거](docs/security/standards-mapping.md)) | ISO/IEC 27037:2012는 공개 목차로 번호·제목만 확인. 5장 이후 본문(유료) 대조 |
 
 ## 3. 내일 할 일
-
-### UI 리디자인
-- 콘솔 9개 화면의 시각 디자인 정리(정보 밀도, 다크 테마, 모바일 폭), 개요·Trust Center 우선.
-- 리디자인 후 `tests/security/test_console.py`(CSP·외부 리소스·이스케이프) 그대로 통과해야 함.
 
 ### 실기기 미션 A~D (공기계, USB — 사용자가 세션 밖에서 실행)
 

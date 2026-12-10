@@ -557,3 +557,36 @@ def test_case_time_is_local_from_utc(monkeypatch):
     finally:
         monkeypatch.delenv("TZ")
         time.tzset()
+
+
+# ---------------------------------------------------------------- 화면 자산·밝기 설정
+
+def test_static_assets_are_local_and_report_css_has_no_url(con):
+    """글꼴은 저장소에 내장. 보고서에 통째로 들어가는 app.css에는 외부·파일 참조가 없어야 한다(한 파일 문서)."""
+    client, *_ = con
+    static = ROOT / "src" / "hacknyang" / "static"
+    assert "url(" not in (static / "app.css").read_text() and "@import" not in (static / "app.css").read_text()
+    urls = re.findall(r'url\("([^"]+)"\)', (static / "fonts.css").read_text())
+    assert urls == ["/static/fonts/PretendardVariable.woff2"]
+    r = client.get(urls[0])
+    assert r.status_code == 200 and r.content[:4] == b"wOF2" and r.headers["content-type"] == "font/woff2"
+    assert "max-age" in r.headers["cache-control"] and client.get("/").headers["cache-control"] == "no-store"
+    assert "font-src 'self'" in client.get("/").headers["content-security-policy"]
+    assert "Open Font License" in (static / "licenses" / "Pretendard-OFL.txt").read_text()
+
+
+def test_theme_changes_only_with_csrf_and_returns_to_known_page(con):
+    client, *_ = con
+
+    def post(theme="dark", token=None, ref="/trust"):
+        return client.post("/theme", content=f"csrf={token or csrf(client)}&theme={theme}", follow_redirects=False,
+                           headers={**FORM, "referer": ref if "://" in ref else BASE + ref})
+    assert post(token="0" * 64).status_code == 403 and 'data-theme="auto"' in client.get("/").text
+    assert post(theme="%22%3E%3Cscript%3E").status_code == 400
+    r = post()
+    assert r.status_code == 303 and r.headers["location"] == "/trust"
+    assert 'data-theme="dark"' in client.get("/").text
+    assert post(ref="/cases?verdict=red").headers["location"] == "/cases?verdict=red"
+    for bad in ("https://evil.example/trust", "//evil.example", "/scan", "/%2F%2Fevil.example"):
+        assert post(ref=bad).headers["location"] == "/", bad
+    assert client.get("/theme").status_code == 405  # GET으로는 바뀌지 않음

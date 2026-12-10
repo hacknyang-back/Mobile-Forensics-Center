@@ -1,34 +1,45 @@
 <!DOCTYPE html>
-<html lang="ko">
+{% import "_ui.html" as U %}
+<html lang="ko" data-theme="{{ theme }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}HackNyang MFC{% endblock %}</title>
+<link rel="icon" href="/static/sentinel-mark.png">
+<link rel="stylesheet" href="/static/fonts.css">
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<header class="brand">
-  <a href="/"><img src="/static/sentinel-mark.png" alt="Sentinel"></a>
-  <div>
-    <div class="name">HackNyang <b>MFC</b></div>
-    <div class="sub">Sentinel · Mobile Forensics Center</div>
-  </div>
-  <span class="badge">모바일·포렌식</span>
-</header>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
 <div class="shell">
-<nav class="side" aria-label="관리 콘솔 메뉴">
-  <ul>
-  {% for href, key, label in NAV %}
-    <li><a href="{{ href }}"{% if nav == key %} class="active" aria-current="page"{% endif %}>{{ label }}</a></li>
+<div class="side">
+  <a class="side-brand" href="/"><img src="/static/sentinel-mark.png" alt="" width="50" height="40"><div><b>HackNyang <i>MFC</i></b><span>Mobile Forensics Center</span></div></a>
+  <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기"><span class="nav-btn">{{ U.icon("menu") }}</span>
+  <nav aria-label="관리 콘솔 메뉴">
+  {% for group, items in NAV|groupby("group_no") %}
+    <p class="group">{{ items[0].group }}</p>
+    <ul>
+    {% for m in items %}
+      <li><a href="{{ m.href }}"{% if nav == m.key %} class="active" aria-current="page"{% endif %}>{{ U.icon(m.icon) }}{{ m.label }}</a></li>
+    {% endfor %}
+    </ul>
   {% endfor %}
-  </ul>
-  {% if running %}<p class="side-run"><span class="dot unk"></span><a href="/progress">검사 진행 중</a></p>{% endif %}
-</nav>
-<main>
+  {% if running %}<p class="side-run"><a href="/progress">{{ U.icon("radar") }}검사 진행 중</a></p>{% endif %}
+  </nav>
+  <form class="theme" method="post" action="/theme" aria-label="화면 밝기">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for k, ic, label in [("auto", "monitor", "자동"), ("light", "sun", "밝게"), ("dark", "moon", "어둡게")] %}
+    <button type="submit" name="theme" value="{{ k }}" aria-pressed="{{ 'true' if theme == k else 'false' }}">{{ U.icon(ic) }}{{ label }}</button>
+    {% endfor %}
+  </form>
+</div>
+<div class="content">
+<main id="main">
 {% block body %}{% endblock %}
 </main>
+<footer>ADB, AndroidQF, MVT로 기기를 점검합니다. 검사 결과는 감염되지 않았음을 보증하지 않습니다.</footer>
 </div>
-<footer>HackNyang MFC는 ADB · AndroidQF · MVT로 기기를 점검합니다. 검사 결과는 감염되지 않았음을 보증하지 않습니다.</footer>
+</div>
 {% block scripts %}{% endblock %}
 </body>
 </html>

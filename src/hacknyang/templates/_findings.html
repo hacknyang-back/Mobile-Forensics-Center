@@ -1,14 +1,14 @@
 {% macro counts(n) %}
 <div class="counts">
   {% for s in STATUSES %}
-  <div class="count {{ status_class(s) }}"><div class="n">{{ n.counts[s] }}</div>{{ s }}</div>
+  <div class="count {{ status_class(s) }}{{ ' zero' if not n.counts[s] }}"><div class="n">{{ n.counts[s] }}</div>{{ s }}</div>
   {% endfor %}
 </div>
 {% endmacro %}
 
 {% macro finding(f) %}
 <div class="finding{{ ' test-ioc' if f.test_ioc }}">
-  <span class="pill {{ status_class(f.status) }}">{{ f.status }}</span> <span class="muted">{{ f.category }} · {{ f.id }}</span>
+  <span class="pill {{ status_class(f.status) }}">{{ f.status }}</span> <span class="muted fid">{{ f.category }} <span class="ev">{{ f.id }}</span></span>
   <h3>{{ f.title }}</h3>
   <p>{{ f.detail }}</p>
   {% if f.remediation %}<p><b>대응:</b> {{ f.remediation }}</p>{% endif %}
@@ -39,18 +39,29 @@
 {{ section("무결성 정보", rest|selectattr("category", "equalto", "검사")|list, "무결성 기록 없음") }}
 {% endmacro %}
 
+{# Sentinel의 바이저. 눈 색과 모양이 판정을 따른다: 초록 = 편안한 눈, 주황 = 뜬 눈, 빨강 = 치켜뜬 눈, 회색 = 감은 눈 #}
+{% macro visor(level) %}
+<svg class="visor" width="148" height="92" viewBox="0 0 148 92" aria-hidden="true">
+  <path class="ear" d="M22 44 L29 4 Q31 0 35 3 L62 24 Z"/><path class="ear-in" d="M31 32 L35 14 L50 26 Z"/>
+  <path class="ear" d="M126 44 L119 4 Q117 0 113 3 L86 24 Z"/><path class="ear-in" d="M117 32 L113 14 L98 26 Z"/>
+  <rect class="shell-line" x="10" y="20" width="128" height="72" rx="34"/><rect class="glass" x="20" y="32" width="108" height="48" rx="24"/>
+  {% if level == "green" %}<path class="eye-line" d="M40 60 Q50 46 60 60"/><path class="eye-line" d="M88 60 Q98 46 108 60"/>
+  {% elif level == "orange" %}<ellipse class="eye" cx="50" cy="56" rx="8" ry="12"/><ellipse class="eye" cx="98" cy="56" rx="8" ry="12"/>
+  {% elif level == "red" %}<path class="eye" d="M38 46 L62 56 Q58 67 49 66 Q39 64 38 46 Z"/><path class="eye" d="M110 46 L86 56 Q90 67 99 66 Q109 64 110 46 Z"/>
+  {% else %}<path class="eye-line" d="M41 57 H59"/><path class="eye-line" d="M89 57 H107"/>{% endif %}
+</svg>
+{% endmacro %}
+
 {% macro verdict(n, link=None) %}
 {% set v = n.verdict %}
-{% if v %}
-<section class="card verdict v-{{ v.level }}" aria-label="요약 판정">
+<section class="card verdict v-{{ v.level if v else 'none' }}" aria-label="요약 판정">
   <div class="v-head">
-    <span class="v-icon" aria-hidden="true">{{ {"green": "✓", "orange": "!", "red": "‼"}[v.level] }}</span>
-    <div>
-      <div class="v-label">{{ v.label }}</div>
-      <p class="v-sentence">{{ v.sentence }}</p>
-    </div>
+    {{ visor(v.level if v else "none") }}
+    <div class="v-label">{{ v.label if v else "판정 없음" }}</div>
+    <p class="v-sentence">{{ v.sentence if v else "요약 판정을 만들지 못했습니다. 아래 상세 결과를 확인하세요." }}</p>
   </div>
-  {% if v.actions %}
+  <div class="v-body">
+  {% if v and v.actions %}
   <h2>지금 할 일</h2>
   <ol class="actions">
     {% for a in v.actions %}
@@ -62,14 +73,13 @@
     </li>
     {% endfor %}
   </ol>
-  {% endif %}
-  {% if n.mode == "dry-run" %}<p class="notice">합성 픽스처로 만든 결과입니다. 실제 기기 검사 결과가 아닙니다.</p>{% endif %}
+  {% elif v %}<h2>바로 해야 할 조치가 없습니다</h2><p class="muted">알려진 지표와 설정만 본 결과입니다. 감염되지 않았다는 보증은 아닙니다.</p>
+  {% else %}<h2>판정 자료가 없습니다</h2><p class="muted">상세 결과에서 실패한 단계를 확인하고 다시 검사하세요.</p>{% endif %}
+  {% if n.mode == "dry-run" %}<p class="notice warn">합성 픽스처로 만든 결과입니다. 실제 기기 검사 결과가 아닙니다.</p>{% endif %}
   {% if n.device.emulator %}<p class="muted">에뮬레이터에서 실행한 검사입니다. 에뮬레이터·개발 빌드 때문에 생기는 경고는 이 판정에서 빼고 상세에만 표시했습니다.</p>{% endif %}
-  {% if link %}<p><a href="{{ link }}">결과 자세히 보기</a></p>{% endif %}
+  {% if link %}<div class="v-foot"><a class="btn secondary" href="{{ link }}">결과 자세히 보기</a></div>{% endif %}
+  </div>
 </section>
-{% else %}
-<section class="card"><p>요약 판정을 만들지 못했습니다. 아래 상세 결과를 확인하세요.</p></section>
-{% endif %}
 {% endmacro %}
 
 {% macro engine_line(n) %}
@@ -79,6 +89,6 @@
   {% if e is none %}검증 기록 없음(엔진 검증 기능 이전에 검사한 케이스)
   {% elif e.verified %}모두 검증된 버전(engines.lock {{ e.lock_verified_at }})
   {% else %}<b>미검증 버전: {{ e.unverified|join(', ') }}</b> — 검증된 버전과 결과가 다를 수 있습니다{% endif %}
-  {% if e is not none %}· IOC {{ e.ioc_updated or '갱신일 확인 불가' }}{% if e.ioc_indicators is not none %}(지표 {% if e.ioc_unique is not none %}고유 {{ e.ioc_unique }} / {% endif %}전체 {{ e.ioc_indicators }}개){% endif %}{% if e.ioc_stale %} <b>— 갱신 {{ e.ioc_age_days if e.ioc_age_days is not none else '?' }}일 경과, 최신 위협이 빠졌을 수 있음</b>{% endif %}{% endif %}
+  {% if e is not none %}· IOC {{ e.ioc_updated or '갱신일 확인 불가' }}{% if e.ioc_indicators is not none %}(지표 {% if e.ioc_unique is not none %}고유 {{ e.ioc_unique|num }} / {% endif %}전체 {{ e.ioc_indicators|num }}개){% endif %}{% if e.ioc_stale %} <b>— 갱신 {{ e.ioc_age_days if e.ioc_age_days is not none else '?' }}일 경과, 최신 위협이 빠졌을 수 있음</b>{% endif %}{% endif %}
 </p>
 {% endmacro %}

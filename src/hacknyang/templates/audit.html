@@ -1,14 +1,15 @@
 {% extends "base.html" %}
+{% import "_ui.html" as U %}
+
 {% block title %}감사 로그 · HackNyang MFC{% endblock %}
 {% block body %}
-<h1 class="page">감사 로그</h1>
+{{ U.head("감사 로그", "대시보드에서 한 작업의 시각, 종류, 케이스 ID만 남깁니다. 기기 값, 시리얼, 토큰은 기록하지 않습니다. 최근 200건.") }}
 <section class="card">
-  <p class="muted">대시보드에서 한 동의·검사 시작·보고서 저장·분석하기를 기록합니다. 시각·종류·케이스 ID만 남기며 기기 값·시리얼·토큰은 기록하지 않습니다. 최근 200건.</p>
   {% if rows %}
-  <div class="scroll"><table>
-    <tr><th>시각</th><th>작업</th><th>케이스</th></tr>
-    {% for r in rows %}<tr><td>{{ r.time }}</td><td>{{ r.event }}</td><td>{% if r.case_id %}<a href="/cases/{{ r.case_id }}">{{ r.case_id }}</a>{% endif %}</td></tr>{% endfor %}
+  <div class="scroll"><table class="stack audit">
+    <thead><tr><th>시각</th><th>작업</th><th>케이스</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td>{{ r.time }}</td><td><b>{{ r.event }}</b></td><td>{% if r.case_id %}<a class="id" href="/cases/{{ r.case_id }}">{{ r.case_id }}</a>{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
-  {% else %}<p class="muted">기록이 없습니다.</p>{% endif %}
+  {% else %}{{ U.empty("scroll-text", "기록이 없습니다", "동의, 검사 시작, 보고서 저장, 분석하기를 하면 여기에 남습니다.") }}{% endif %}
 </section>
 {% endblock %}

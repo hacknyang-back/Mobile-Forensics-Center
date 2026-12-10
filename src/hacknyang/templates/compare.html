@@ -1,30 +1,36 @@
 {% extends "base.html" %}
+{% import "_ui.html" as U %}
+
 {% block title %}케이스 비교 · HackNyang MFC{% endblock %}
 {% macro names(xs) %}{% if xs %}{% for x in xs %}<code>{{ x }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="muted">없음</span>{% endif %}{% endmacro %}
 {% block body %}
-<h1 class="page">케이스 비교</h1>
+{% call U.head("케이스 비교") %}<a class="btn secondary" href="/cases">다른 검사 고르기</a>{% endcall %}
 <section class="card">
-  <p>변경 전 <a href="/cases/{{ a }}">{{ a }}</a> → 변경 후 <a href="/cases/{{ b }}">{{ b }}</a></p>
-  {% if r.error %}<p class="notice">{{ r.error }}</p>{% else %}
-  <p><span class="dot {{ 'ok' if r.all_agree else 'bad' }}"></span>
-    {{ 'ADB 원본과 HackNyang 결과가 같은 변화를 보입니다.' if r.all_agree else 'ADB 원본과 HackNyang 결과가 다릅니다. 분석 누락 가능성을 확인하세요.' }}</p>
-  <div class="scroll"><table>
-    <tr><th>항목</th><th>ADB 원본: 추가 / 제거</th><th>HackNyang: 추가 / 제거</th><th>일치</th></tr>
-    {% for k, label in [("third", "사용자 설치 앱"), ("accessibility", "접근성 서비스"), ("notification", "알림 접근"), ("admin", "기기 관리자")] %}
-    {% set row = r[k] %}
-    <tr><td>{{ label }}</td>
-      <td>{% if row.raw.error %}{{ row.raw.error }}{% else %}+ {{ names(row.raw.added) }}<br>− {{ names(row.raw.removed) }}{% endif %}</td>
-      <td>{% if row.hacknyang.error %}{{ row.hacknyang.error }}{% else %}+ {{ names(row.hacknyang.added) }}<br>− {{ names(row.hacknyang.removed) }}{% endif %}</td>
-      <td>{{ '예' if row.agree else '아니요' }}</td></tr>
-    {% endfor %}
-  </table></div>
-  <p class="muted">사용자 설치 앱 수: 원본 {{ r.third_party_count.raw|join(' → ') }}, HackNyang {{ r.third_party_count.hacknyang|join(' → ') }}</p>
-  <h3>변경 후 케이스</h3>
-  <ul>
-    <li>요약 판정: {{ LEVELS[r.after.verdict] if r.after.verdict in LEVELS else '-' }}</li>
-    <li>실제 IOC 일치: {{ r.after.ioc_real }}건 · 악성 판정 항목: {{ r.after.malicious_status|length }}건</li>
-    <li>테스트 IOC 일치(실제 탐지 아님): {{ r.after.ioc_test|length }}종</li>
-  </ul>
-  {% endif %}
+  <dl class="kv"><dt>변경 전</dt><dd><a class="id" href="/cases/{{ a }}">{{ a }}</a></dd><dt>변경 후</dt><dd><a class="id" href="/cases/{{ b }}">{{ b }}</a></dd></dl>
 </section>
+{% if r.error %}<p class="notice warn">{{ r.error }}</p>{% else %}
+<section class="card">
+  <h2>달라진 항목</h2>
+  <p>{{ U.state(r.all_agree, 'ADB 원본과 HackNyang 결과가 같은 변화를 보입니다.' if r.all_agree else 'ADB 원본과 HackNyang 결과가 다릅니다. 분석 누락 가능성을 확인하세요.') }}</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>항목</th><th>ADB 원본</th><th>HackNyang 결과</th><th>일치</th></tr></thead>
+    <tbody>{% for k, label in [("third", "사용자 설치 앱"), ("accessibility", "접근성 서비스"), ("notification", "알림 접근"), ("admin", "기기 관리자")] %}
+    {% set row = r[k] %}
+    <tr><td><b>{{ label }}</b></td>
+      <td data-label="ADB 원본"><span>{% if row.raw.error %}{{ row.raw.error }}{% else %}추가 {{ names(row.raw.added) }}<br>제거 {{ names(row.raw.removed) }}{% endif %}</span></td>
+      <td data-label="HackNyang"><span>{% if row.hacknyang.error %}{{ row.hacknyang.error }}{% else %}추가 {{ names(row.hacknyang.added) }}<br>제거 {{ names(row.hacknyang.removed) }}{% endif %}</span></td>
+      <td data-label="일치"><span><span class="pill {{ 's0' if row.agree else 's1' }}">{{ '예' if row.agree else '아니요' }}</span></span></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="card">
+  <h2>변경 후 요약</h2>
+  <table><tbody>
+    <tr><th>요약 판정</th><td>{{ LEVELS[r.after.verdict] if r.after.verdict in LEVELS else '-' }}</td></tr>
+    <tr><th>사용자 설치 앱 수</th><td>원본 {{ r.third_party_count.raw|join(' → ') }}, HackNyang {{ r.third_party_count.hacknyang|join(' → ') }}</td></tr>
+    <tr><th>실제 IOC 일치</th><td>{{ r.after.ioc_real }}건, 악성 판정 항목 {{ r.after.malicious_status|length }}건</td></tr>
+    <tr><th>테스트 IOC 일치</th><td>{{ r.after.ioc_test|length }}종(실제 탐지 아님)</td></tr>
+  </tbody></table>
+</section>
+{% endif %}
 {% endblock %}

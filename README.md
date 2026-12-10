@@ -179,6 +179,8 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 | MVT 기본 IOC | Amnesty International, MVT 프로젝트, Échap 등 | 각 저장소 | 침해 지표 |
 | 파이썬 의존성 | FastAPI, Uvicorn, Jinja2, PyYAML 등 | 각 패키지 | 콘솔·설정 ([SBOM](#빠른-시작)) |
 
+화면에는 글꼴 [Pretendard](https://github.com/orioncactus/pretendard)(SIL OFL 1.1)와 아이콘 [Lucide](https://lucide.dev)(ISC)를 내장했습니다. 원문은 [`src/hacknyang/static/licenses/`](src/hacknyang/static/licenses)에 있습니다.
+
 엔진은 이 저장소에 포함되지 않으며 사용자가 공식 배포처에서 직접 설치합니다. MVT License 1.1은 사용 목적에 조건이 있으니 원문을 확인하세요.
 
 **HackNyang MFC 자체 코드의 라이선스는 아직 정하지 않았습니다(미정).** 라이선스가 정해지기 전까지는 별도 허락 없이 재배포·수정 배포할 수 있는 권리를 부여하지 않습니다.
@@ -190,7 +192,7 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 | 범위 | 기록 |
 | --- | --- |
 | 전체 흐름 (AVD) | `hacknyang scan` ADB → AndroidQF → 무결성 → MVT → 분석 완료, collector 잔존 0, 화면·보고서 일치 — VERIFIED (AVD) |
-| 자동 테스트 | 263개 모두 통과 |
+| 자동 테스트 | 265개 모두 통과 |
 | 보안 검사 10종 | `hacknyang trust verify` 10/10 PASS (2026-12-10, 커밋 `3602037`): Bandit HIGH·MEDIUM 0, pip-audit 취약점 0, gitleaks 이력·작업 트리 0, ZAP active scan High·Medium·Low 0, ClamAV 파일 3,008개 감염 0, 실제 AVD 검사(430초)를 strace·TShark로 관찰해 외부 통신 0·기기 상태 변경 adb 명령 0, 수집물 해시 불일치 0, 접근 통제 테스트 41개 통과. 이번 실행에서 ZAP가 찾은 보고서 CSP 경고 3건(`style-src 'unsafe-inline'`, meta `frame-ancestors`, Content-Type 누락)은 수정 후 재검사. 같은 날 표준 매핑을 정정한 뒤 SAST·비밀정보·DAST·입력 검증·접근 통제 5종만 재실행해 PASS(나머지 5종은 위 실행 결과) — [Trust Center 원자료](docs/security/trust.yaml) · [결과표](docs/security/verification.md) |
 | 엔진 무결성 | `engines verify` 통과: MVT 의존성 34개 PyPI wheel SHA-256 대조 일치, 골든 케이스 회귀 시험(테스트 IOC 양성 30 · 음성 0) |
 | 탐지 실증 | TC-DET-01 기준 상태 · TC-DET-04 테스트 IOC — PASS (AVD). TC-DET-02·03 AVD 조작 대기 |

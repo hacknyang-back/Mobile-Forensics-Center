@@ -1,53 +1,58 @@
 {% extends "base.html" %}
+{% import "_ui.html" as U %}
+
 {% import "_findings.html" as F %}
 {% block title %}개요 · HackNyang MFC{% endblock %}
 {% block body %}
-<h1 class="page">개요</h1>
-<div class="tiles">
-  <a class="tile" href="/devices"><span class="t-k">연결 기기</span>
-    <span class="t-v"><span class="dot {{ 'ok' if device.ok else ('unk' if device.ok is none else 'bad') }}"></span>{{ device.devices|length if device.devices is defined else '-' }}대</span>
+{% call U.head("개요") %}<a class="btn" href="/new">{{ U.icon("radar") }}새 검사</a>{% endcall %}
+{% if latest %}{{ F.verdict(latest, "/cases/" ~ latest.case_id) }}
+{% else %}
+<section class="card">
+{% call U.empty("radar", "아직 검사 결과가 없습니다", "기기를 연결하고 첫 검사를 하면 여기에 판정과 할 일이 나옵니다. 수 분이 걸립니다.") %}
+<a class="btn" href="/new">새 검사</a><a class="btn secondary" href="/devices">기기 연결 확인</a>{% endcall %}
+</section>
+{% endif %}
+<div class="kpis">
+  <a class="kpi {{ 'lv-green' if device.ok else ('' if device.ok is none else 'lv-orange') }}" href="/devices"><span class="t-k">{{ U.icon("smartphone") }}연결 기기</span>
+    <span class="t-v">{{ device.devices|length if device.devices is defined else '-' }}대</span>
     <span class="t-s">{{ device.target or device.text }}</span></a>
-  <a class="tile {{ 'lv-' ~ latest.verdict.level if latest and latest.verdict }}" href="{{ '/cases/' ~ latest.case_id if latest else '/cases' }}"><span class="t-k">최근 판정</span>
+  <a class="kpi" href="/cases"><span class="t-k">{{ U.icon("history") }}검사 횟수</span><span class="t-v">{{ total }}회</span>
+    <span class="t-s">{% if last %}마지막 {{ last }}<br>{% endif %}기기 검사만 셈</span></a>
+  <a class="kpi {{ 'lv-' ~ latest.verdict.level if latest and latest.verdict }}" href="{{ '/cases/' ~ latest.case_id if latest else '/cases' }}"><span class="t-k">{{ U.icon("file-text") }}최근 판정</span>
     <span class="t-v">{{ latest.verdict.label if latest and latest.verdict else '없음' }}</span>
     <span class="t-s">{{ latest.case_id if latest else '분석된 검사가 없습니다' }}</span></a>
-  <a class="tile" href="/cases"><span class="t-k">검사 횟수</span><span class="t-v">{{ total }}회</span>
-    <span class="t-s">마지막 {{ last or '-' }} · 기기 검사만 셈(엔진 검증·탐지 실증 복사본, 합성 제외)</span></a>
-  <a class="tile {{ 'lv-orange' if ioc.stale }}" href="/rules"><span class="t-k">IOC 갱신일</span><span class="t-v t-small">{{ ioc.updated or '확인 불가' }}</span>
-    <span class="t-s">{% if ioc.stale %}<b>{{ ioc.age_days if ioc.age_days is not none else '?' }}일 경과 — 갱신 필요</b>{% else %}{{ ioc.age_days }}일 전 · 고유 지표 {{ ioc.unique }}개{% endif %}</span></a>
-  <a class="tile {{ 'lv-green' if eng.verified else 'lv-red' }}" href="/engines"><span class="t-k">엔진 검증</span>
+  <a class="kpi {{ 'lv-orange' if ioc.stale }}" href="/rules"><span class="t-k">{{ U.icon("database") }}IOC 갱신일</span><span class="t-v">{{ ioc.updated or '확인 불가' }}</span>
+    <span class="t-s">{% if ioc.stale %}<b>{{ ioc.age_days if ioc.age_days is not none else '?' }}일 경과 — 갱신 필요</b>{% else %}{{ ioc.age_days }}일 전, 고유 지표 {{ ioc.unique|num }}개{% endif %}</span></a>
+  <a class="kpi {{ 'lv-green' if eng.verified else 'lv-red' }}" href="/engines"><span class="t-k">{{ U.icon("cpu") }}엔진 검증</span>
     <span class="t-v">{{ '검증됨' if eng.verified else '미검증 버전' }}</span>
     <span class="t-s">{{ ('engines.lock ' ~ eng.verified_at) if eng.verified else eng.unverified|join(', ') }}</span></a>
 </div>
-
-{% if latest %}{{ F.verdict(latest, "/cases/" ~ latest.case_id) }}{% endif %}
-
 <div class="grid2">
 <section class="card">
-  <h2>최근 검사</h2>
+  <div class="card-head"><h2>최근 검사</h2>{% if cases %}<a href="/cases">전체 보기</a>{% endif %}</div>
   {% if cases %}
-  <table>
-    <tr><th>시각</th><th>판정</th><th>상태</th></tr>
-    {% for c in cases %}
-    <tr><td><a href="/cases/{{ c.id }}">{{ c.time }}</a></td>
-      <td>{% if c.level %}<span class="lvl lv-{{ c.level }}">{{ c.label }}</span>{% else %}<span class="muted">분석 결과 없음</span>{% endif %}</td>
-      <td>{{ c.overall }}</td></tr>
-    {% endfor %}
+  <table class="mid">
+    <thead><tr><th>시각</th><th>판정</th><th>상태</th></tr></thead>
+    <tbody>{% for c in cases %}
+    <tr><td class="nw"><a href="/cases/{{ c.id }}">{{ c.time }}</a></td><td>{{ U.level(c) }}</td><td>{{ OVERALL.get(c.overall, c.overall) }}</td></tr>
+    {% endfor %}</tbody>
   </table>
-  <p><a href="/cases">검사 기록 전체 보기</a></p>
-  {% else %}<p class="muted">아직 검사 기록이 없습니다. <a href="/new">새 검사</a></p>{% endif %}
+  {% else %}{{ U.empty("history", "검사 기록이 없습니다", "검사를 마치면 최근 5건이 여기에 나옵니다.") }}{% endif %}
 </section>
 <section class="card">
-  <h2>판정 추이</h2>
+  <div class="card-head"><h2>판정 추이</h2></div>
   {% if trend.bars %}
   <svg class="trend" viewBox="0 0 640 160" role="img" aria-label="최근 검사 {{ trend.bars|length }}건의 항목 상태별 개수">
-    <line x1="30" y1="130" x2="620" y2="130" class="axis"/><line x1="30" y1="20" x2="620" y2="20" class="grid"/>
-    <text x="26" y="24" class="tick" text-anchor="end">{{ trend.top }}</text><text x="26" y="134" class="tick" text-anchor="end">0</text>
+    <line x1="30" y1="20" x2="620" y2="20" class="grid"/><line x1="30" y1="75" x2="620" y2="75" class="grid"/><line x1="30" y1="130" x2="620" y2="130" class="axis"/>
+    <text x="24" y="24" class="tick" text-anchor="end">{{ trend.top }}</text><text x="24" y="134" class="tick" text-anchor="end">0</text>
     {% for b in trend.bars %}<a href="/cases/{{ b.id }}"><g><title>{{ b.time }} · {{ LEVELS[b.level] }} · 항목 {{ b.total }}개{% for s in b.segs %} · {{ s.status }} {{ s.n }}{% endfor %}</title>
       {% for s in b.segs %}<rect class="seg {{ s.cls }}" x="{{ b.x }}" y="{{ s.y }}" width="{{ b.w }}" height="{{ s.h }}"/>{% endfor %}
-      <rect class="lvmark pt-{{ b.level }}" x="{{ b.x }}" y="140" width="{{ b.w }}" height="6"/></g></a>{% endfor %}
+      <rect class="lvmark pt-{{ b.level }}" x="{{ b.x }}" y="137" width="{{ b.w }}" height="4" rx="2"/>
+      {% if loop.first or loop.last %}<text x="{{ b.x + b.w / 2 }}" y="156" class="tick" text-anchor="middle">{{ b.time[5:10] }}</text>{% endif %}</g></a>{% endfor %}
   </svg>
-  <p class="muted legend">{% for cls, st in trend.legend %}<span class="pill {{ cls }}">{{ st }}</span> {% endfor %}· 막대 아래 띠 = 요약 판정 색 · 왼쪽이 오래된 검사</p>
-  {% else %}<p class="muted">분석된 검사가 없어 추이를 그릴 수 없습니다.</p>{% endif %}
+  <ul class="legend">{% for cls, st in trend.legend %}<li><svg viewBox="0 0 10 10" aria-hidden="true"><rect class="seg {{ cls }}" width="10" height="10"/></svg>{{ st }}</li>{% endfor %}</ul>
+  <p class="muted">막대 아래 줄은 그 검사의 판정 색입니다. 오른쪽이 최근 검사입니다.</p>
+  {% else %}{{ U.empty("layout-dashboard", "아직 그릴 자료가 없습니다", "분석된 검사가 쌓이면 검사마다 항목이 어떻게 달라졌는지 보여 줍니다.") }}{% endif %}
 </section>
 </div>
 {% endblock %}
