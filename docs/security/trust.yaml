@@ -1,10 +1,10 @@
 # 자동 생성: hacknyang trust verify. 손으로 고치지 않는다(digest가 checks와 맞지 않으면 테스트 실패).
 # 원본 출력: ~/HackNyangLab/security/trust-<UTC>/, 가린 증거: docs/security/evidence/
 generator: hacknyang trust verify
-updated: 2026-12-10 11:47
-commit: '3602037'
+updated: 2026-12-10 12:13
+commit: 0e7037a+수정 중
 tests:
-  passed: 261
+  passed: 262
   failed: 0
 checks:
 - id: sast
@@ -24,12 +24,12 @@ checks:
   date: '2026-12-10'
   evidence:
   - file: bandit.json
-    sha256: 3cb4d897dacb356ae2a1a29734227edd35a1d29ff3142952ada0660ca0dc6699
+    sha256: d7098f7337f5ee0a2bf1624ba623edd70ab2ad27ecaf9777fceb1037f1b73583
   external: null
 - id: sca
   area: 의존성 취약점(SCA)
   tool: pip-audit
-  asvs: V14.2.1 구성요소 취약점 점검
+  asvs: V14.2.1 구성요소 최신 유지(의존성 검사)
   iso27037: '-'
   nist: '-'
   version: pip-audit 2.10.1
@@ -70,7 +70,7 @@ checks:
 - id: dast
   area: 웹 취약점(DAST)
   tool: ZAP
-  asvs: V3.4 쿠키 세션 · V4.2.2 CSRF · V5.3 삽입 · V14.4 HTTP 보안 헤더
+  asvs: V4.2.2 CSRF · V5.3.3 XSS · V14.4.1 Content-Type · V14.4.3 CSP · V14.4.4 nosniff · V14.4.7 프레임 삽입 차단
   iso27037: '-'
   nist: '-'
   version: 2.17.1
@@ -85,18 +85,18 @@ checks:
   date: '2026-12-10'
   evidence:
   - file: zap-report.html
-    sha256: 73b8a09cfd6f2e6048ea8d88f1ed9c0bfdd658bb997895942932d0f34d9ea210
+    sha256: 45f1aa658da081cba1dff07dc390101f1e7d115c50cea74681b4365fe24e302e
   - file: zap-report.json
-    sha256: 859da788ca6f4395e7a49c6076274a465c386e5303090a637a21c198270dcdc1
+    sha256: 28a050499955053c8709ef1bc6f01aab5f8fd5c3c94a2c97cd8d712d8d4889af
   - file: zap-plan.yaml
-    sha256: 5634a45bf1def2a77f52322a955a687f94fbfab4671b895d667cf450decad7e2
+    sha256: 6383f3a5a7c110b4c8ee29bd3ed2550ebbabd768246e0315dc8bf760aebb24a8
   external: null
 - id: malware
   area: 엔진 악성코드
   tool: ClamAV
-  asvs: V10.2 악성 코드 탐색
-  iso27037: 5.3.4 정당성(검증된 도구 사용)
-  nist: 3 포렌식 도구
+  asvs: V10.2.5 제3자 구성요소의 악성 코드
+  iso27037: '-'
+  nist: '-'
   version: ClamAV 1.5.4/28206/Wed Dec  9 15:24:59 2026
   ok: true
   status: PASS
@@ -114,7 +114,7 @@ checks:
   tool: TShark
   asvs: V10.2.1 무단 외부 통신 없음
   iso27037: '-'
-  nist: 4.3 격리(검사 중 외부 통신 차단)
+  nist: '-'
   version: TShark (Wireshark) 3.6.2 (Git v3.6.2 packaged as 3.6.2-2)
   ok: true
   status: PASS
@@ -135,8 +135,8 @@ checks:
   area: 프로세스 행위
   tool: strace
   asvs: V10.2.1 무단 외부 통신 없음
-  iso27037: 5.4.4 획득(원본 변경 최소화)
-  nist: 5 획득
+  iso27037: 5.4.4 획득
+  nist: 3.4 포렌식 도구 기능(기기 쓰기 차단) · 5.3 메모리 획득(기기 상태 변경 주의)
   version: strace -- version 5.16
   ok: true
   status: PASS
@@ -153,8 +153,8 @@ checks:
   area: 원본 무결성
   tool: sha256sum + hashes.csv
   asvs: '-'
-  iso27037: 5.4.5 보존 · 6.1 연계 보관
-  nist: 4 보존 · 5 획득(해시 검증)
+  iso27037: 5.4.5 보존
+  nist: 3.4 포렌식 도구 기능(해시 무결성 검증)
   version: sha256sum (GNU coreutils) 8.32
   ok: true
   status: PASS
@@ -169,30 +169,30 @@ checks:
 - id: input
   area: 입력 검증
   tool: pytest
-  asvs: V5.1 입력 검증 · V5.3 출력 인코딩 · V12.3 파일 경로
-  iso27037: 5.3.2 반복성 · 5.3.3 재현성
+  asvs: V5.1.3 허용 목록 검증 · V5.1.4 구조 검증 · V5.3.3 XSS · V5.3.8 OS 명령 삽입 · V12.3.1 경로 이탈
+  iso27037: '-'
   nist: '-'
   version: pytest 9.2.0
   ok: true
   status: PASS
-  result: 전체 테스트 261개 통과, 실패 0 (명령 삽입·손상 입력·XSS·경로 이탈·조작된 MVT 결과 포함)
+  result: 전체 테스트 262개 통과, 실패 0 (명령 삽입·손상 입력·XSS·경로 이탈·조작된 MVT 결과 포함)
   data:
-    tests: 261
+    tests: 262
     failures: 0
     errors: 0
     skipped: 0
-    passed: 261
+    passed: 262
   date: '2026-12-10'
   evidence:
   - file: pytest.xml
-    sha256: 49dd26bc9158218c4b995326d39aeb549a1963501f63d07e499c74287c070e8c
+    sha256: f56c34ca2375b51b1577a4e45bc1c4800dcb718cda2b5798251e0612c554be5c
   external: null
 - id: access
   area: 접근 통제
   tool: pytest + ss/stat
-  asvs: V4.1 접근 통제 · V4.2.2 CSRF · V3.4 쿠키
-  iso27037: 5.4.5 보존(접근 제한)
-  nist: 4.4 보관
+  asvs: V4.1.1 서버 측 접근 통제 · V4.2.2 CSRF · V3.4.2 HttpOnly · V3.4.3 SameSite
+  iso27037: 5.4.5 보존
+  nist: 4.4 포장·운송·보관(접근 통제)
   version: pytest 9.2.0, ss utility, iproute2-5.15.0, stat (GNU coreutils) 8.32
   ok: true
   status: PASS
@@ -204,13 +204,13 @@ checks:
   date: '2026-12-10'
   evidence:
   - file: pytest-access.xml
-    sha256: 34409aba0a81843f5465b30b2a1ac99dcdd77bf26229f20e6783ba6d31112c35
+    sha256: 233cb88285a63d10045814bb58c51f56086d3eb563636e40bb3ecbc0a22675d6
   - file: ss-dashboard.txt
-    sha256: 0ccb25e939b2fb95e2d95194c7580018e66a4090bc4a6f16de04b28cc8e8d4ca
+    sha256: 6b7515566b6e1e4df2a037660ec8293467517c7f2ac6e35cd208a7814a1bb518
   - file: case-perms.txt
     sha256: dea9d6d0836b491d49e30751c870446c269be8abea1dfb3a7efe99e8261445bb
   external: null
-digest: 9017f799bdd291614d332ed583137080b461decc8bd7862826ac5ece74b257aa
+digest: 753e686128fff6149eb726dbea1cdec103529beee3ec7094d9f6684cd28f9724
 detection:
 - id: TC-DET-01
   name: 기준 상태
@@ -231,5 +231,5 @@ detection:
 limits:
 - 공기계(실기기) 검증 전입니다. 결과는 AVD(에뮬레이터)와 합성 자료 기준입니다.
 - 외부 검증(제3자 인증·침투 테스트·표준 기관 심사)은 받지 않았습니다. 아래 표의 '외부 검증' 칸은 모두 비어 있습니다.
-- 표준 매핑은 HackNyang의 자체 해석입니다. 해당 표준을 충족한다는 인증이 아닙니다.
+- 표준 매핑은 HackNyang의 자체 해석입니다. 해당 표준을 충족한다는 인증이 아닙니다. 조항 번호는 원문과 대조했고 (ISO/IEC 27037은 공개 미리보기의 목차까지만), 근거는 docs/security/standards-mapping.md에 있습니다.
 - 검사 결과는 감염되지 않았음을 보증하지 않습니다(IOC에 없는 위협은 찾지 못할 수 있음).

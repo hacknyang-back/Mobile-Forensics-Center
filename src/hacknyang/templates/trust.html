@@ -26,7 +26,7 @@
     <tr><td>{{ c.area }}</td><td>{{ c.tool }}<br><span class="muted">{{ c.version }}</span></td><td>{{ c.date }}</td>
       <td><span class="pill {{ 's0' if c.ok else ('s5' if c.status == 'BLOCKED' else 's4') }}">{{ c.status }}</span> {{ c.result }}</td>
       <td>{% for e in c.evidence %}<a class="ev" href="/trust/evidence/{{ e.file }}">{{ e.file }}</a><br>{% else %}<span class="muted">없음</span>{% endfor %}</td>
-      <td class="std">{% if c.asvs != '-' %}<b>OWASP ASVS</b> {{ c.asvs }}<br>{% endif %}{% if c.iso27037 != '-' %}<b>ISO/IEC 27037</b> {{ c.iso27037 }}<br>{% endif %}{% if c.nist != '-' %}<b>NIST SP 800-101</b> {{ c.nist }}{% endif %}</td>
+      <td class="std">{% if c.asvs != '-' %}<b>OWASP ASVS 4.0.3</b> {{ c.asvs }}<br>{% endif %}{% if c.iso27037 != '-' %}<b>ISO/IEC 27037:2012</b> {{ c.iso27037 }}<br>{% endif %}{% if c.nist != '-' %}<b>NIST SP 800-101 Rev.1</b> {{ c.nist }}{% endif %}</td>
       <td class="muted">{{ c.external or '없음' }}</td></tr>
     {% endfor %}
   </table></div>

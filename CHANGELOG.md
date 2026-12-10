@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따릅니다. 검증 표기: VERIFIED (AVD) = Android 에뮬레이터 실측, (synthetic) = 합성 자료 테스트, (DEVICE) = 실제 기기(아직 없음).
 
+## [Unreleased]
+
+### 수정
+- Trust Center 표준 매핑을 원문과 대조해 정정: ISO/IEC 27037 조항 번호 오류(5.3.2·5.3.3·5.3.4), 내용이 맞지 않던 NIST SP 800-101 3장·4.3 매핑 제거, 해시 검증을 3.4로, OWASP ASVS는 확인한 조항만. 근거는 `docs/security/standards-mapping.md`(ISO는 공개 목차까지만 확인).
+- `trust verify --only`: 다시 실행하지 않은 검사도 현재 표준 매핑을 반영(결과·날짜는 유지).
+
+### 문서
+- 실기기 미션 A~D를 가이드 03 기준으로 정정, 오프라인·케이블 분리·메뉴 경로는 "실기기 공통 점검"으로 분리.
+
 ## [0.1.0] — 2026-12-10
 
 첫 공개 버전. AVD(Android 에뮬레이터)와 합성 자료로 검증했습니다. **실제 기기(공기계) 검증 전**입니다.

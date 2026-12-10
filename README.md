@@ -54,7 +54,7 @@ MFC는 휴대폰 주인이 동의한 Android 기기를 USB(또는 에뮬레이�
     </td>
     <td width="50%" valign="top">
       <h3>🛡️ Trust Center</h3>
-      <code>hacknyang trust verify</code>가 보안 검사 10종을 다시 실행해 결과표를 자동으로 만듭니다. 각 행에 실제 도구 버전, 값을 가린 원본 증거 링크, OWASP ASVS · ISO/IEC 27037 · NIST SP 800-101 매핑(자체 해석)을 붙이고, 외부 검증 칸은 받은 것이 없으므로 비워 둡니다.
+      <code>hacknyang trust verify</code>가 보안 검사 10종을 다시 실행해 결과표를 자동으로 만듭니다. 각 행에 실제 도구 버전, 값을 가린 원본 증거 링크, OWASP ASVS · ISO/IEC 27037 · NIST SP 800-101 매핑(자체 해석, [원문 대조 근거](docs/security/standards-mapping.md))을 붙이고, 외부 검증 칸은 받은 것이 없으므로 비워 둡니다.
     </td>
   </tr>
 </table>
@@ -190,11 +190,11 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 | 범위 | 기록 |
 | --- | --- |
 | 전체 흐름 (AVD) | `hacknyang scan` ADB → AndroidQF → 무결성 → MVT → 분석 완료, collector 잔존 0, 화면·보고서 일치 — VERIFIED (AVD) |
-| 자동 테스트 | 262개 모두 통과 |
-| 보안 검사 10종 | `hacknyang trust verify` 10/10 PASS (2026-12-10, 커밋 `3602037`): Bandit HIGH·MEDIUM 0, pip-audit 취약점 0, gitleaks 이력·작업 트리 0, ZAP active scan High·Medium·Low 0, ClamAV 파일 3,008개 감염 0, 실제 AVD 검사(430초)를 strace·TShark로 관찰해 외부 통신 0·기기 상태 변경 adb 명령 0, 수집물 해시 불일치 0, 접근 통제 테스트 41개 통과. 이번 실행에서 ZAP가 찾은 보고서 CSP 경고 3건(`style-src 'unsafe-inline'`, meta `frame-ancestors`, Content-Type 누락)은 수정 후 재검사 — [Trust Center 원자료](docs/security/trust.yaml) · [결과표](docs/security/verification.md) |
+| 자동 테스트 | 263개 모두 통과 |
+| 보안 검사 10종 | `hacknyang trust verify` 10/10 PASS (2026-12-10, 커밋 `3602037`): Bandit HIGH·MEDIUM 0, pip-audit 취약점 0, gitleaks 이력·작업 트리 0, ZAP active scan High·Medium·Low 0, ClamAV 파일 3,008개 감염 0, 실제 AVD 검사(430초)를 strace·TShark로 관찰해 외부 통신 0·기기 상태 변경 adb 명령 0, 수집물 해시 불일치 0, 접근 통제 테스트 41개 통과. 이번 실행에서 ZAP가 찾은 보고서 CSP 경고 3건(`style-src 'unsafe-inline'`, meta `frame-ancestors`, Content-Type 누락)은 수정 후 재검사. 같은 날 표준 매핑을 정정한 뒤 SAST·비밀정보·DAST·입력 검증·접근 통제 5종만 재실행해 PASS(나머지 5종은 위 실행 결과) — [Trust Center 원자료](docs/security/trust.yaml) · [결과표](docs/security/verification.md) |
 | 엔진 무결성 | `engines verify` 통과: MVT 의존성 34개 PyPI wheel SHA-256 대조 일치, 골든 케이스 회귀 시험(테스트 IOC 양성 30 · 음성 0) |
 | 탐지 실증 | TC-DET-01 기준 상태 · TC-DET-04 테스트 IOC — PASS (AVD). TC-DET-02·03 AVD 조작 대기 |
-| 실기기 | **예정** — 공기계 USB 검사, TC-DET 실기기, 오프라인·분리 시험([미션 A~D](PROJECT_STATUS.md#3-내일-할-일)) |
+| 실기기 | **예정** — [미션 A~C와 실기기 공통 점검](PROJECT_STATUS.md#3-내일-할-일): 앱·권한 변화 탐지와 대응, 테스트 IOC, 수집본 변조 탐지, 오프라인·케이블 분리. 미션 D(자체 방어)는 합성 자료로 검증 |
 
 ## 알려진 제한
 

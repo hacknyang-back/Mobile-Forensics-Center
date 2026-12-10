@@ -42,27 +42,32 @@ SHELL_WRITE = (("settings", "put"), ("pm", "grant"), ("pm", "revoke"), ("pm", "d
                ("pm", "clear"), ("pm", "uninstall"), ("pm", "install"), ("am", "force-stop"))
 
 # 표준 매핑은 HackNyang의 자체 해석이다(각 표준 기관의 검토·인증 아님). 해당 없음은 '-'.
+# 조항 번호의 원문 대조 근거: docs/security/standards-mapping.md (고치면 그 표도 함께, 테스트가 대조)
 CHECKS = [
     {"id": "sast", "area": "정적 분석(SAST)", "tool": "Bandit",
      "asvs": "V5.3.8 OS 명령 삽입 방지", "iso27037": "-", "nist": "-"},
     {"id": "sca", "area": "의존성 취약점(SCA)", "tool": "pip-audit",
-     "asvs": "V14.2.1 구성요소 취약점 점검", "iso27037": "-", "nist": "-"},
+     "asvs": "V14.2.1 구성요소 최신 유지(의존성 검사)", "iso27037": "-", "nist": "-"},
     {"id": "secret", "area": "비밀정보·원본 유출", "tool": "gitleaks",
      "asvs": "V2.10.4 비밀정보를 소스에 두지 않음", "iso27037": "-", "nist": "-"},
     {"id": "dast", "area": "웹 취약점(DAST)", "tool": "ZAP",
-     "asvs": "V3.4 쿠키 세션 · V4.2.2 CSRF · V5.3 삽입 · V14.4 HTTP 보안 헤더", "iso27037": "-", "nist": "-"},
+     "asvs": "V4.2.2 CSRF · V5.3.3 XSS · V14.4.1 Content-Type · V14.4.3 CSP · V14.4.4 nosniff · V14.4.7 프레임 삽입 차단",
+     "iso27037": "-", "nist": "-"},
     {"id": "malware", "area": "엔진 악성코드", "tool": "ClamAV",
-     "asvs": "V10.2 악성 코드 탐색", "iso27037": "5.3.4 정당성(검증된 도구 사용)", "nist": "3 포렌식 도구"},
+     "asvs": "V10.2.5 제3자 구성요소의 악성 코드", "iso27037": "-", "nist": "-"},
     {"id": "network", "area": "외부 통신", "tool": "TShark",
-     "asvs": "V10.2.1 무단 외부 통신 없음", "iso27037": "-", "nist": "4.3 격리(검사 중 외부 통신 차단)"},
+     "asvs": "V10.2.1 무단 외부 통신 없음", "iso27037": "-", "nist": "-"},
     {"id": "behavior", "area": "프로세스 행위", "tool": "strace",
-     "asvs": "V10.2.1 무단 외부 통신 없음", "iso27037": "5.4.4 획득(원본 변경 최소화)", "nist": "5 획득"},
+     "asvs": "V10.2.1 무단 외부 통신 없음", "iso27037": "5.4.4 획득",
+     "nist": "3.4 포렌식 도구 기능(기기 쓰기 차단) · 5.3 메모리 획득(기기 상태 변경 주의)"},
     {"id": "integrity", "area": "원본 무결성", "tool": "sha256sum + hashes.csv",
-     "asvs": "-", "iso27037": "5.4.5 보존 · 6.1 연계 보관", "nist": "4 보존 · 5 획득(해시 검증)"},
+     "asvs": "-", "iso27037": "5.4.5 보존", "nist": "3.4 포렌식 도구 기능(해시 무결성 검증)"},
     {"id": "input", "area": "입력 검증", "tool": "pytest",
-     "asvs": "V5.1 입력 검증 · V5.3 출력 인코딩 · V12.3 파일 경로", "iso27037": "5.3.2 반복성 · 5.3.3 재현성", "nist": "-"},
+     "asvs": "V5.1.3 허용 목록 검증 · V5.1.4 구조 검증 · V5.3.3 XSS · V5.3.8 OS 명령 삽입 · V12.3.1 경로 이탈",
+     "iso27037": "-", "nist": "-"},
     {"id": "access", "area": "접근 통제", "tool": "pytest + ss/stat",
-     "asvs": "V4.1 접근 통제 · V4.2.2 CSRF · V3.4 쿠키", "iso27037": "5.4.5 보존(접근 제한)", "nist": "4.4 보관"},
+     "asvs": "V4.1.1 서버 측 접근 통제 · V4.2.2 CSRF · V3.4.2 HttpOnly · V3.4.3 SameSite",
+     "iso27037": "5.4.5 보존", "nist": "4.4 포장·운송·보관(접근 통제)"},
 ]
 CHECK_IDS = [c["id"] for c in CHECKS]
 DETECTION = [  # 탐지 실증(단계 5) 결과. 근거: docs/security/verification.md E절
@@ -74,7 +79,8 @@ DETECTION = [  # 탐지 실증(단계 5) 결과. 근거: docs/security/verificat
 LIMITS = [
     "공기계(실기기) 검증 전입니다. 결과는 AVD(에뮬레이터)와 합성 자료 기준입니다.",
     "외부 검증(제3자 인증·침투 테스트·표준 기관 심사)은 받지 않았습니다. 아래 표의 '외부 검증' 칸은 모두 비어 있습니다.",
-    "표준 매핑은 HackNyang의 자체 해석입니다. 해당 표준을 충족한다는 인증이 아닙니다.",
+    "표준 매핑은 HackNyang의 자체 해석입니다. 해당 표준을 충족한다는 인증이 아닙니다. 조항 번호는 원문과 대조했고"
+    " (ISO/IEC 27037은 공개 미리보기의 목차까지만), 근거는 docs/security/standards-mapping.md에 있습니다.",
     "검사 결과는 감염되지 않았음을 보증하지 않습니다(IOC에 없는 위협은 찾지 못할 수 있음).",
 ]
 
@@ -709,7 +715,7 @@ def cmd_verify(cases_root: Path | None, connect: str | None, only: list[str] | N
         cid = meta["id"]
         if cid not in only:
             if cid in prev:
-                out.append(prev[cid])
+                out.append({**prev[cid], **meta})  # 결과·날짜는 유지, 표준 매핑은 현재 정의로
             continue
         print(f"[{cid}] {meta['tool']} 실행 중…", flush=True)
         for old in prev.get(cid, {}).get("evidence", []):

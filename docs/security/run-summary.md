@@ -65,7 +65,11 @@
 
 ## 남은 작업 (단계 5, 공기계)
 
-1. 공기계 `hacknyang scan` 전체 흐름 (USB, 사용자 실행) → VERIFIED (DEVICE)
-2. TC-DET-01~04 DEVICE (02·03은 사용자가 설정 화면에서 앱 설치·접근성 켜기/끄기), AVD 02·03
-3. TC-SEC-23 오프라인, TC-SEC-24 검사 중 분리, collector 잔존, 메뉴 경로 대조
-4. 이 문서의 결론 확정
+미션 정의와 완료 조건은 [PROJECT_STATUS.md](../../PROJECT_STATUS.md#3-내일-할-일).
+
+1. 미션 A: TC-DET-01~03 DEVICE(앱 설치·권한 변경 → 승인된 대응 → 재검사), AVD 02·03
+2. 미션 B: AndroidQF + MVT + 테스트 IOC 양성·음성, TC-DET-04 DEVICE
+3. 미션 C: 실기기 수집본 복사본 변조를 무결성 검사로 탐지(TC-SEC-19)
+4. 미션 D: 자체 방어는 TC-SEC-08~11·17 PASS (synthetic)로 연결, Zip Slip(06)은 ZIP을 풀지 않아 N/A
+5. 실기기 공통 점검: `hacknyang scan` 전체 흐름(USB)·collector 잔존, TC-SEC-23 오프라인, TC-SEC-24 검사 중 분리, 메뉴 경로 대조, R-10
+6. 이 문서의 결론 확정

@@ -3,6 +3,7 @@
 import getpass
 import hashlib
 import json
+import re
 import socket
 from pathlib import Path
 
@@ -128,6 +129,21 @@ def test_cmd_verify_only_reruns_selected_and_writes_digest(tdir, monkeypatch):
     assert trust.cmd_verify(None, None, ["input"]) == 1
     t2 = {c["id"]: c for c in trust.load()["checks"]}
     assert calls == ["input"] and t2["sast"] == first["sast"] and t2["input"]["result"] == "input 다시 실행"
+    # 다시 실행하지 않은 검사도 매핑은 현재 정의를 따른다(결과는 유지)
+    monkeypatch.setattr(trust, "CHECKS", [{**c, "asvs": "V0.0.0 새 매핑"} for c in trust.CHECKS])
+    trust.cmd_verify(None, None, ["input"])
+    sast = trust.load()["checks"][0]
+    assert sast["asvs"] == "V0.0.0 새 매핑" and sast["result"] == first["sast"]["result"]
+
+
+def test_mapping_matches_verified_clause_table():
+    """CHECKS의 조항과 standards-mapping.md의 대조 표가 같아야 한다."""
+    doc = (ROOT / "docs" / "security" / "standards-mapping.md").read_text("utf-8")
+    for key, heading in (("asvs", "OWASP ASVS"), ("iso27037", "ISO/IEC 27037"), ("nist", "NIST SP 800-101")):
+        table = doc.split(f"## {heading}", 1)[1].split("\n## ", 1)[0]
+        verified = set(re.findall(r"^\| (V?[\d.]+) \|", table, re.M))
+        used = {p.split()[0] for c in trust.CHECKS if c[key] != "-" for p in c[key].split(" · ")}
+        assert used == verified, key
 
 
 def test_blocked_runner_error_is_recorded_not_raised(tdir, monkeypatch):
@@ -150,6 +166,7 @@ def test_repo_trust_yaml_is_generated_and_untampered():
     assert t["generator"] == "hacknyang trust verify"
     assert t["digest"] == trust.digest(t["checks"]), "trust.yaml을 손으로 고쳤습니다 — hacknyang trust verify"
     assert [c["id"] for c in t["checks"]] == trust.CHECK_IDS
+    assert [{k: r[k] for k in c} for r, c in zip(t["checks"], trust.CHECKS)] == trust.CHECKS, "매핑이 옛 값입니다"
     for c in t["checks"]:
         assert c["version"] and c["external"] is None
         for e in c["evidence"]:

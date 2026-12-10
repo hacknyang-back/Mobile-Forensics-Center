@@ -21,7 +21,7 @@
 |---|---|---|
 | TC-DET-02 신규 앱 / 03 권한 변경 (AVD) | 도구·합성 검증 완료 | AVD에서 앱 설치·접근성 켜기/끄기(사용자 조작) 후 비교 |
 | Platform-Tools 37.0.4 | 공개 확인(`engines check`) | 공식 배포본 설치 → `engines verify` (현재 37.0.3 유지) |
-| 표준 매핑 | 자체 해석으로 표기 | 각 조항 원문 대조(OWASP ASVS 4.0.3, ISO/IEC 27037:2012, NIST SP 800-101 Rev.1) |
+| 표준 매핑 | OWASP ASVS 4.0.3·NIST SP 800-101 Rev.1 원문 대조 완료, 틀린 매핑 수정([근거](docs/security/standards-mapping.md)) | ISO/IEC 27037:2012는 공개 목차로 번호·제목만 확인. 5장 이후 본문(유료) 대조 |
 
 ## 3. 내일 할 일
 
@@ -31,16 +31,41 @@
 
 ### 실기기 미션 A~D (공기계, USB — 사용자가 세션 밖에서 실행)
 
-| 미션 | 내용 | 완료 조건 |
-|---|---|---|
-| A. 전체 흐름 | 공기계 `hacknyang scan`(USB), collector 잔존 확인, 화면·보고서 일치 | `overall=completed`, 잔존 0 → VERIFIED (DEVICE) |
-| B. 탐지 실증 | TC-DET-01~04 실기기(02·03은 설정 화면에서 앱 설치·접근성 켜기/끄기) | 4건 PASS (DEVICE) |
-| C. 장애 상황 | TC-SEC-23 오프라인 실행, TC-SEC-24 검사 중 케이블 분리 | 외부 통신 0, 실패로 정직하게 기록 |
-| D. 개인정보·메뉴 | R-10 hashes.csv 파일 이름 잔존 재확인, Samsung 메뉴 경로와 안내 문구 대조 | 산출물 감사 PASS, 안내 수정 |
+| 미션 | 내용 | 연결 시험 | 완료 조건 | 현재 |
+|---|---|---|---|---|
+| A. 변화 탐지와 대응 | 실기기에 앱 설치·권한 변경 → 탐지 → **사용자가 승인한 대응**(앱 삭제·권한 회수, 설정 화면에서 직접) → 재검사 | TC-DET-01~03 (대응 후 재검사는 02 문서의 선택 항목 TC-DET-05) | 설치한 앱·켠 권한이 정확히 식별되고 근거 없이 악성으로 분류되지 않음. 재검사에서 현재 목록에 없고 이전 검사 기록은 보존 | 실기기 대기. AVD는 01 PASS, 02·03 대기 |
+| B. 수집·분석·테스트 IOC | AndroidQF 수집 + MVT 분석 + 교육용 테스트 IOC 양성·음성 대조 | TC-DET-04 | 양성 일치, 음성 0건, 실제 탐지와 분리 | 실기기 대기. AVD PASS |
+| C. 변조 탐지 | 수집본의 **복사본**을 변조하고 무결성 검사(SHA-256 목록)로 탐지. 원본은 건드리지 않음 | TC-SEC-19 | 바꾼 파일만 불일치, 원본은 전부 일치 | 실기기 수집본 대기. PASS (synthetic), 아래 명령은 AVD 복사본에서 PASS (AVD) |
+| D. 자체 방어 | Zip Slip·앱 이름 XSS·비정상 입력 방어 | TC-SEC-06, 08~11, 17 | 이미 나온 TC-SEC 결과를 연결 | XSS(11)·비정상 입력(08~10)·경로 이탈(17) PASS (synthetic). **Zip Slip(06)은 N/A** — 제품이 ZIP을 풀지 않음 |
 
-> 미션 구분(A~D)은 docs/security/run-summary.md의 "남은 작업"을 묶은 것으로, 2026-12-09 확정했습니다.
+미션 C 명령(실기기 케이스는 사용자가 실행):
+
+```bash
+CASE=~/HackNyangLab/cases/<케이스 ID>; COPY=$(mktemp -d)
+cp -a "$CASE/acquisition" "$CASE/integrity" "$COPY"/
+(cd "$COPY/acquisition" && sha256sum -c --quiet ../integrity/acquisition.sha256 && echo "변조 전: 일치")
+chmod u+w "$COPY/acquisition/getprop.txt" && echo tampered >> "$COPY/acquisition/getprop.txt"
+(cd "$COPY/acquisition" && sha256sum -c --quiet ../integrity/acquisition.sha256)   # getprop.txt만 실패(FAILED)여야 함
+(cd "$CASE/acquisition" && sha256sum -c --quiet ../integrity/acquisition.sha256 && echo "원본: 일치")
+rm -rf "$COPY"   # 복사본에도 원본 자료가 들어 있음
+```
+
+이 검사는 바뀌거나 없어진 파일을 찾습니다. 나중에 추가된 파일은 목록에 없어 찾지 못합니다.
+
+### 실기기 공통 점검 (미션과 별도)
+
+| 항목 | 시험 | 완료 조건 |
+|---|---|---|
+| 전체 흐름 | `hacknyang scan`(USB), collector 잔존 확인, 화면·보고서 일치 | `overall=completed`, 잔존 0 → VERIFIED (DEVICE) |
+| 오프라인 검사 | TC-SEC-23 | 네트워크 없이 검사 완료 |
+| 케이블 분리 | TC-SEC-24 | 검사 중 분리를 실패 또는 부분 결과로 정직하게 기록 |
+| 메뉴 경로 대조 | Samsung 설정 메뉴와 안내 문구 | 다른 안내 수정 |
+| 개인정보 산출물 | R-10 hashes.csv 불일치 시 파일 이름 잔존 | 산출물 감사 PASS |
+
+> 미션 A~D는 2026-12-10 가이드 03 기준으로 정정했습니다(사용자가 전달한 정의. 가이드 03 문서는 저장소에 없음). 2026-12-09의 이전 구분(전체 흐름·탐지 실증·장애 상황·개인정보/메뉴)을 대체합니다.
 
 ## 4. 검증하지 않은 것
-- 실제 기기 전체(위 미션 A~D).
+- 실제 기기 전체(위 미션 A~C와 실기기 공통 점검. D는 합성 자료로 검증).
+- ISO/IEC 27037:2012 5장 이후 본문(유료, 목차만 대조).
 - 외부 인증·제3자 침투 테스트·표준 기관 심사.
 - Platform-Tools 공식 체크섬(Google이 배포하지 않음 — 최초 해시만 고정).

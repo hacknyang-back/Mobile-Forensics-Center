@@ -1,6 +1,6 @@
 {
  "errors": [],
- "generated_at": "2026-12-10T02:38:29Z",
+ "generated_at": "2026-12-10T03:08:33Z",
  "metrics": {
   "_totals": {
    "CONFIDENCE.HIGH": 12,
@@ -11,7 +11,7 @@
    "SEVERITY.LOW": 12,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 2715,
+   "loc": 2720,
    "nosec": 0,
    "skipped_tests": 3
   },
@@ -167,7 +167,7 @@
    "SEVERITY.LOW": 6,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 631,
+   "loc": 636,
    "nosec": 0,
    "skipped_tests": 2
   },
@@ -288,7 +288,7 @@
    "test_name": "blacklist"
   },
   {
-   "code": "141     try:\n142         return subprocess.run(args, capture_output=True, text=True, errors=\"replace\", timeout=timeout, **kw)\n143     except FileNotFoundError:\n",
+   "code": "147     try:\n148         return subprocess.run(args, capture_output=True, text=True, errors=\"replace\", timeout=timeout, **kw)\n149     except FileNotFoundError:\n",
    "col_offset": 15,
    "end_col_offset": 108,
    "filename": "src/hacknyang/trust.py",
@@ -299,16 +299,16 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 142,
+   "line_number": 148,
    "line_range": [
-    142
+    148
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
    "test_name": "subprocess_without_shell_equals_true"
   },
   {
-   "code": "297     env = {**os.environ, \"HACKNYANG_ADB\": \"/nonexistent/adb\", \"HACKNYANG_ANDROIDQF\": \"/nonexistent/androidqf\"}\n298     p = subprocess.Popen([sys.executable, \"-m\", \"hacknyang.scan\", \"serve\", \"--port\", str(port),\n299                           \"--cases-root\", str(cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n300                          text=True, env=env, start_new_session=True)\n301     try:\n",
+   "code": "303     env = {**os.environ, \"HACKNYANG_ADB\": \"/nonexistent/adb\", \"HACKNYANG_ANDROIDQF\": \"/nonexistent/androidqf\"}\n304     p = subprocess.Popen([sys.executable, \"-m\", \"hacknyang.scan\", \"serve\", \"--port\", str(port),\n305                           \"--cases-root\", str(cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n306                          text=True, env=env, start_new_session=True)\n307     try:\n",
    "col_offset": 8,
    "end_col_offset": 68,
    "filename": "src/hacknyang/trust.py",
@@ -319,18 +319,18 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 298,
+   "line_number": 304,
    "line_range": [
-    298,
-    299,
-    300
+    304,
+    305,
+    306
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
    "test_name": "subprocess_without_shell_equals_true"
   },
   {
-   "code": "517         args = [\"sg\", \"wireshark\", \"-c\", \" \".join(shlex.quote(a) for a in args)]\n518     return subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)\n519 \n",
+   "code": "523         args = [\"sg\", \"wireshark\", \"-c\", \" \".join(shlex.quote(a) for a in args)]\n524     return subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)\n525 \n",
    "col_offset": 11,
    "end_col_offset": 108,
    "filename": "src/hacknyang/trust.py",
@@ -341,16 +341,16 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 518,
+   "line_number": 524,
    "line_range": [
-    518
+    524
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
    "test_name": "subprocess_without_shell_equals_true"
   },
   {
-   "code": "569     # -I2: strace는 '-o FILE PROG' 형태에서 기본으로 SIGTERM을 막는다(-I3). 끝낼 수 있게 풀어 둔다\n570     p = subprocess.Popen([\"strace\", \"-I2\", \"-f\", \"-qq\", \"-e\", \"trace=execve,connect,bind\", \"-o\", str(st),\n571                           sys.executable, \"-m\", \"hacknyang.scan\", \"scan\", \"--consent\", \"--connect\", cx.connect,\n572                           \"--cases-root\", str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n573                          text=True, start_new_session=True)\n574     lines: list[str] = []\n",
+   "code": "575     # -I2: strace는 '-o FILE PROG' 형태에서 기본으로 SIGTERM을 막는다(-I3). 끝낼 수 있게 풀어 둔다\n576     p = subprocess.Popen([\"strace\", \"-I2\", \"-f\", \"-qq\", \"-e\", \"trace=execve,connect,bind\", \"-o\", str(st),\n577                           sys.executable, \"-m\", \"hacknyang.scan\", \"scan\", \"--consent\", \"--connect\", cx.connect,\n578                           \"--cases-root\", str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n579                          text=True, start_new_session=True)\n580     lines: list[str] = []\n",
    "col_offset": 8,
    "end_col_offset": 59,
    "filename": "src/hacknyang/trust.py",
@@ -361,19 +361,19 @@
    },
    "issue_severity": "LOW",
    "issue_text": "Starting a process with a partial executable path",
-   "line_number": 570,
+   "line_number": 576,
    "line_range": [
-    570,
-    571,
-    572,
-    573
+    576,
+    577,
+    578,
+    579
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b607_start_process_with_partial_path.html",
    "test_id": "B607",
    "test_name": "start_process_with_partial_path"
   },
   {
-   "code": "569     # -I2: strace는 '-o FILE PROG' 형태에서 기본으로 SIGTERM을 막는다(-I3). 끝낼 수 있게 풀어 둔다\n570     p = subprocess.Popen([\"strace\", \"-I2\", \"-f\", \"-qq\", \"-e\", \"trace=execve,connect,bind\", \"-o\", str(st),\n571                           sys.executable, \"-m\", \"hacknyang.scan\", \"scan\", \"--consent\", \"--connect\", cx.connect,\n572                           \"--cases-root\", str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n573                          text=True, start_new_session=True)\n574     lines: list[str] = []\n",
+   "code": "575     # -I2: strace는 '-o FILE PROG' 형태에서 기본으로 SIGTERM을 막는다(-I3). 끝낼 수 있게 풀어 둔다\n576     p = subprocess.Popen([\"strace\", \"-I2\", \"-f\", \"-qq\", \"-e\", \"trace=execve,connect,bind\", \"-o\", str(st),\n577                           sys.executable, \"-m\", \"hacknyang.scan\", \"scan\", \"--consent\", \"--connect\", cx.connect,\n578                           \"--cases-root\", str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n579                          text=True, start_new_session=True)\n580     lines: list[str] = []\n",
    "col_offset": 8,
    "end_col_offset": 59,
    "filename": "src/hacknyang/trust.py",
@@ -384,12 +384,12 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 570,
+   "line_number": 576,
    "line_range": [
-    570,
-    571,
-    572,
-    573
+    576,
+    577,
+    578,
+    579
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
