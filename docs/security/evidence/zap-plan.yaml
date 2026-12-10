@@ -1,9 +1,9 @@
 env:
   contexts:
   - name: hacknyang
-    urls: ["http://127.0.0.1:48511/"]
-    includePaths: ["http://127.0.0.1:48511/.*"]
-    excludePaths: ["http://127.0.0.1:48511/scan.*", "http://127.0.0.1:48511/progress.*"]
+    urls: ["http://127.0.0.1:55655/"]
+    includePaths: ["http://127.0.0.1:55655/.*"]
+    excludePaths: ["http://127.0.0.1:55655/scan.*", "http://127.0.0.1:55655/progress.*"]
   parameters: {failOnError: true, progressToStdout: true}
 jobs:
 - type: replacer
@@ -18,6 +18,6 @@ jobs:
 - type: passiveScan-wait
   parameters: {maxDuration: 5}
 - type: report
-  parameters: {template: traditional-html, reportDir: "~/HackNyangLab/security/trust-20261210-030832-bf3a", reportFile: zap-out}
+  parameters: {template: traditional-html, reportDir: "~/HackNyangLab/security/trust-20261210-031414-9f7f", reportFile: zap-out}
 - type: report
-  parameters: {template: traditional-json, reportDir: "~/HackNyangLab/security/trust-20261210-030832-bf3a", reportFile: zap-out}
+  parameters: {template: traditional-json, reportDir: "~/HackNyangLab/security/trust-20261210-031414-9f7f", reportFile: zap-out}

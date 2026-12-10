@@ -1,8 +1,8 @@
 # 자동 생성: hacknyang trust verify. 손으로 고치지 않는다(digest가 checks와 맞지 않으면 테스트 실패).
 # 원본 출력: ~/HackNyangLab/security/trust-<UTC>/, 가린 증거: docs/security/evidence/
 generator: hacknyang trust verify
-updated: 2026-12-10 12:13
-commit: 0e7037a+수정 중
+updated: 2026-12-10 12:18
+commit: 0956739
 tests:
   passed: 262
   failed: 0
@@ -24,7 +24,7 @@ checks:
   date: '2026-12-10'
   evidence:
   - file: bandit.json
-    sha256: d7098f7337f5ee0a2bf1624ba623edd70ab2ad27ecaf9777fceb1037f1b73583
+    sha256: 73da1d09ae0ebff7c77aaa99788980bd67d4a7c126667b7dbd973bf7779880c2
   external: null
 - id: sca
   area: 의존성 취약점(SCA)
@@ -85,11 +85,11 @@ checks:
   date: '2026-12-10'
   evidence:
   - file: zap-report.html
-    sha256: 45f1aa658da081cba1dff07dc390101f1e7d115c50cea74681b4365fe24e302e
+    sha256: 12e56736b72451948ccc02c5194ac3eb9388f15e94775daad97589e05f12f346
   - file: zap-report.json
-    sha256: 28a050499955053c8709ef1bc6f01aab5f8fd5c3c94a2c97cd8d712d8d4889af
+    sha256: 031aafd4cf27eda6243e5c429a2696db9eb27994ecd43ace43238513e9ae0086
   - file: zap-plan.yaml
-    sha256: 6383f3a5a7c110b4c8ee29bd3ed2550ebbabd768246e0315dc8bf760aebb24a8
+    sha256: 60deef1965cfbf6a9d71557bb8128034b7efec795352c65f894d0e7221133f3d
   external: null
 - id: malware
   area: 엔진 악성코드
@@ -185,7 +185,7 @@ checks:
   date: '2026-12-10'
   evidence:
   - file: pytest.xml
-    sha256: f56c34ca2375b51b1577a4e45bc1c4800dcb718cda2b5798251e0612c554be5c
+    sha256: 4a02bfc51d20c2902469ffadfd228f8c21ca3c568d80687b36888e24bab6cdcb
   external: null
 - id: access
   area: 접근 통제
@@ -204,13 +204,13 @@ checks:
   date: '2026-12-10'
   evidence:
   - file: pytest-access.xml
-    sha256: 233cb88285a63d10045814bb58c51f56086d3eb563636e40bb3ecbc0a22675d6
+    sha256: af912cf6fea2e24586ada5a4e9dd53a82f8bc07406c08fa06aa4070a277d8f54
   - file: ss-dashboard.txt
-    sha256: 6b7515566b6e1e4df2a037660ec8293467517c7f2ac6e35cd208a7814a1bb518
+    sha256: e98499ae66307de8f646d2fe4cbae21454a2187dd2b47c126dd3f5315003c086
   - file: case-perms.txt
     sha256: dea9d6d0836b491d49e30751c870446c269be8abea1dfb3a7efe99e8261445bb
   external: null
-digest: 753e686128fff6149eb726dbea1cdec103529beee3ec7094d9f6684cd28f9724
+digest: 2ddcc4559ba305f98ab421742f4147932ad329d4f4e2fcc54443fd43537a2b36
 detection:
 - id: TC-DET-01
   name: 기준 상태
