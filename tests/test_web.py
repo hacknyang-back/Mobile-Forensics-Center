@@ -172,7 +172,7 @@ def test_report_csp_hashes_its_only_style_block(env):
 def test_error_responses_have_content_type(env):
     client, _, _ = env
     login(client)
-    r = client.get("/trust/evidence/zap-plan.yaml")
+    r = client.get("/trust/evidence/no-such.json")
     assert r.status_code == 404 and r.headers["content-type"].startswith("text/plain")
 
 
