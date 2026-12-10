@@ -13,7 +13,7 @@
 | 단계 5 (AVD 부분) | TC-DET-01·04, 비교·테스트 IOC 도구 | PASS (AVD) |
 | 콘솔 확장 | 9개 메뉴, 엔진 lock·engines check/verify, Trust Center | PASS (AVD + synthetic) |
 | 신뢰 근거 | MVT 환경 무결성(RECORD + PyPI wheel 해시), `trust verify` 자동 생성, 증거 링크·표준 매핑, SBOM·체크섬 | PASS (AVD + synthetic) |
-| Trust Center 근거 | `trust verify` 10/10 PASS(2026-12-10, 커밋 `3602037`, 실제 AVD 검사 포함), 테스트 262개 통과, 화면 스크린샷 8장(`docs/screenshots/`) | VERIFIED (AVD) |
+| Trust Center 근거 | `trust verify` 10/10 PASS(2026-12-10, 커밋 `3602037`, 실제 AVD 검사 포함), UI 리디자인 커밋 `bac74db`에서 ZAP 등 5종 재실행 PASS, 테스트 265개 통과, 화면 스크린샷 8장(`docs/screenshots/`) | VERIFIED (AVD) |
 | UI 리디자인 | 9개 화면·보고서, 다크 모드, 420px 모바일, 글꼴·아이콘 내장. 기존 보안 테스트는 고치지 않고 통과. 전후 캡처 [`docs/ui/`](docs/ui/README.md) | VERIFIED (AVD 자료, 헤드리스 Firefox) |
 
 ## 2. 진행 중

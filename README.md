@@ -96,7 +96,7 @@ flowchart LR
 | <img src="docs/screenshots/rules.png" alt="IOC: 캠페인, 출처 기관, 날짜, 고유/전체 지표 수" width="420"> | <img src="docs/screenshots/devices.png" alt="기기: 시리얼 가림, 연결 방식, 모델, 보안 패치" width="420"> |
 
 > [!NOTE]
-> **촬영 조건:** Android 에뮬레이터(AVD, Google `sdk_gphone64_x86_64`, Android 17, 보안 패치 2026-08-05)를 네트워크 ADB로 검사한 케이스(`20261210-014243-e15f28`, 개인정보 없음)를 콘솔(`127.0.0.1`)에 띄우고, 읽기 전용 GET으로 받은 페이지를 헤드리스 Firefox 130(창 폭 1440px)으로 촬영했습니다. 접속 토큰은 주소에 넣지 않았고(쿠키), 시리얼은 콘솔이 앞 두 글자만 남기고 가리며, ADB 키 지문·IP·홈 경로는 화면에 나오지 않음을 이미지마다 확인했습니다. PNG 메타데이터는 지웠습니다. 검사 결과 화면은 "자세히 보기"를 펼친 상태입니다.
+> **촬영 조건:** Android 에뮬레이터(AVD, Google `sdk_gphone64_x86_64`, Android 17, 보안 패치 2026-08-05)를 네트워크 ADB로 검사한 케이스(`20261210-021932-b926fd`, 개인정보 없음)를 콘솔(`127.0.0.1`)에 띄우고, 읽기 전용 GET으로 받은 페이지를 헤드리스 Firefox 130(창 폭 1440px)으로 촬영했습니다. 접속 토큰은 주소에 넣지 않았고(쿠키), 시리얼은 콘솔이 앞 두 글자만 남기고 가리며, ADB 키 지문·IP·홈 경로는 화면에 나오지 않음을 페이지 HTML 검사와 눈으로 확인했습니다. PNG 메타데이터는 지웠습니다. 검사 결과 화면은 "자세히 보기"를 펼친 상태입니다. 다크 모드·420px·빈 상태 화면과 리디자인 전후 비교는 [`docs/ui/`](docs/ui/README.md)에 있습니다.
 
 ## 아키텍처
 
@@ -193,7 +193,7 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 | --- | --- |
 | 전체 흐름 (AVD) | `hacknyang scan` ADB → AndroidQF → 무결성 → MVT → 분석 완료, collector 잔존 0, 화면·보고서 일치 — VERIFIED (AVD) |
 | 자동 테스트 | 265개 모두 통과 |
-| 보안 검사 10종 | `hacknyang trust verify` 10/10 PASS (2026-12-10, 커밋 `3602037`): Bandit HIGH·MEDIUM 0, pip-audit 취약점 0, gitleaks 이력·작업 트리 0, ZAP active scan High·Medium·Low 0, ClamAV 파일 3,008개 감염 0, 실제 AVD 검사(430초)를 strace·TShark로 관찰해 외부 통신 0·기기 상태 변경 adb 명령 0, 수집물 해시 불일치 0, 접근 통제 테스트 41개 통과. 이번 실행에서 ZAP가 찾은 보고서 CSP 경고 3건(`style-src 'unsafe-inline'`, meta `frame-ancestors`, Content-Type 누락)은 수정 후 재검사. 같은 날 표준 매핑을 정정한 뒤 SAST·비밀정보·DAST·입력 검증·접근 통제 5종만 재실행해 PASS(나머지 5종은 위 실행 결과) — [Trust Center 원자료](docs/security/trust.yaml) · [결과표](docs/security/verification.md) |
+| 보안 검사 10종 | `hacknyang trust verify` 10/10 PASS (2026-12-10, 커밋 `3602037`): Bandit HIGH·MEDIUM 0, pip-audit 취약점 0, gitleaks 이력·작업 트리 0, ZAP active scan High·Medium·Low 0, ClamAV 파일 3,008개 감염 0, 실제 AVD 검사(430초)를 strace·TShark로 관찰해 외부 통신 0·기기 상태 변경 adb 명령 0, 수집물 해시 불일치 0, 접근 통제 테스트 41개 통과. 이번 실행에서 ZAP가 찾은 보고서 CSP 경고 3건(`style-src 'unsafe-inline'`, meta `frame-ancestors`, Content-Type 누락)은 수정 후 재검사. 같은 날 표준 매핑 정정과 UI 리디자인(커밋 `bac74db`) 뒤에 SAST·비밀정보·DAST·입력 검증·접근 통제 5종만 다시 실행해 PASS(나머지 5종은 위 실행 결과) — [Trust Center 원자료](docs/security/trust.yaml) · [결과표](docs/security/verification.md) |
 | 엔진 무결성 | `engines verify` 통과: MVT 의존성 34개 PyPI wheel SHA-256 대조 일치, 골든 케이스 회귀 시험(테스트 IOC 양성 30 · 음성 0) |
 | 탐지 실증 | TC-DET-01 기준 상태 · TC-DET-04 테스트 IOC — PASS (AVD). TC-DET-02·03 AVD 조작 대기 |
 | 실기기 | **예정** — [미션 A~C와 실기기 공통 점검](PROJECT_STATUS.md#3-내일-할-일): 앱·권한 변화 탐지와 대응, 테스트 IOC, 수집본 변조 탐지, 오프라인·케이블 분리. 미션 D(자체 방어)는 합성 자료로 검증 |

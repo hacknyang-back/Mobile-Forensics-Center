@@ -1,10 +1,10 @@
 # 자동 생성: hacknyang trust verify. 손으로 고치지 않는다(digest가 checks와 맞지 않으면 테스트 실패).
 # 원본 출력: ~/HackNyangLab/security/trust-<UTC>/, 가린 증거: docs/security/evidence/
 generator: hacknyang trust verify
-updated: 2026-12-10 12:18
-commit: 0956739
+updated: 2026-12-10 12:44
+commit: bac74db
 tests:
-  passed: 262
+  passed: 264
   failed: 0
 checks:
 - id: sast
@@ -24,7 +24,7 @@ checks:
   date: '2026-12-10'
   evidence:
   - file: bandit.json
-    sha256: 73da1d09ae0ebff7c77aaa99788980bd67d4a7c126667b7dbd973bf7779880c2
+    sha256: 5f5eb7960adb693ce696b2c9366d827e0af45415585b376835bb9426d2cd0b8e
   external: null
 - id: sca
   area: 의존성 취약점(SCA)
@@ -85,11 +85,11 @@ checks:
   date: '2026-12-10'
   evidence:
   - file: zap-report.html
-    sha256: 12e56736b72451948ccc02c5194ac3eb9388f15e94775daad97589e05f12f346
+    sha256: 439aa2cfd8900e41e4a941dce7998115684f2cdbf84a70a305b4dee5fcfba805
   - file: zap-report.json
-    sha256: 031aafd4cf27eda6243e5c429a2696db9eb27994ecd43ace43238513e9ae0086
+    sha256: df321ca04cb86eaa4eb8037a78a1f6499295fbe5ad569414f414f9fd26b9c977
   - file: zap-plan.yaml
-    sha256: 60deef1965cfbf6a9d71557bb8128034b7efec795352c65f894d0e7221133f3d
+    sha256: 89b3e25c7490cd38745ad9c7d5241a570d58ed95339316efb50f0bee75cb626e
   external: null
 - id: malware
   area: 엔진 악성코드
@@ -175,17 +175,17 @@ checks:
   version: pytest 9.2.0
   ok: true
   status: PASS
-  result: 전체 테스트 262개 통과, 실패 0 (명령 삽입·손상 입력·XSS·경로 이탈·조작된 MVT 결과 포함)
+  result: 전체 테스트 264개 통과, 실패 0 (명령 삽입·손상 입력·XSS·경로 이탈·조작된 MVT 결과 포함)
   data:
-    tests: 262
+    tests: 264
     failures: 0
     errors: 0
     skipped: 0
-    passed: 262
+    passed: 264
   date: '2026-12-10'
   evidence:
   - file: pytest.xml
-    sha256: 4a02bfc51d20c2902469ffadfd228f8c21ca3c568d80687b36888e24bab6cdcb
+    sha256: 4690486cac02cf0d8eff9c4814c4f5e0ec334e47967bc3b54023120a1d3f9c26
   external: null
 - id: access
   area: 접근 통제
@@ -196,21 +196,21 @@ checks:
   version: pytest 9.2.0, ss utility, iproute2-5.15.0, stat (GNU coreutils) 8.32
   ok: true
   status: PASS
-  result: 토큰·Host·Origin·CSRF·경로 이탈 테스트 41개 통과, 대시보드 127.0.0.1만 수신, 케이스 20261210-021932-b926fd 그룹·기타 권한 0개
+  result: 토큰·Host·Origin·CSRF·경로 이탈 테스트 42개 통과, 대시보드 127.0.0.1만 수신, 케이스 20261210-021932-b926fd 그룹·기타 권한 0개
   data:
-    passed: 41
+    passed: 42
     local_only: true
     open_bits: 0
   date: '2026-12-10'
   evidence:
   - file: pytest-access.xml
-    sha256: af912cf6fea2e24586ada5a4e9dd53a82f8bc07406c08fa06aa4070a277d8f54
+    sha256: a2ec737b8f0f779f8d8f53b8c3428bb19362814a6e01fde2824e28498fab94c6
   - file: ss-dashboard.txt
-    sha256: e98499ae66307de8f646d2fe4cbae21454a2187dd2b47c126dd3f5315003c086
+    sha256: bbe9948fa1e5eb23a3cb6610baa9b19776a63800ec25bcdbbb2417081052d98b
   - file: case-perms.txt
     sha256: dea9d6d0836b491d49e30751c870446c269be8abea1dfb3a7efe99e8261445bb
   external: null
-digest: 2ddcc4559ba305f98ab421742f4147932ad329d4f4e2fcc54443fd43537a2b36
+digest: b6c00f4d18b9647a60740897307068e3377d04e8b31baf3dc8daf45de16a0718
 detection:
 - id: TC-DET-01
   name: 기준 상태
@@ -230,6 +230,6 @@ detection:
   device: 대기
 limits:
 - 공기계(실기기) 검증 전입니다. 결과는 AVD(에뮬레이터)와 합성 자료 기준입니다.
-- 외부 검증(제3자 인증·침투 테스트·표준 기관 심사)은 받지 않았습니다. 아래 표의 '외부 검증' 칸은 모두 비어 있습니다.
+- 외부 검증(제3자 인증·침투 테스트·표준 기관 심사)은 받지 않았습니다. 표의 '외부 검증' 칸은 모두 비어 있습니다.
 - 표준 매핑은 HackNyang의 자체 해석입니다. 해당 표준을 충족한다는 인증이 아닙니다. 조항 번호는 원문과 대조했고 (ISO/IEC 27037은 공개 미리보기의 목차까지만), 근거는 docs/security/standards-mapping.md에 있습니다.
 - 검사 결과는 감염되지 않았음을 보증하지 않습니다(IOC에 없는 위협은 찾지 못할 수 있음).
