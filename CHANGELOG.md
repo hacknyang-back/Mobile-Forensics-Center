@@ -2,7 +2,7 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따릅니다. 검증 표기: VERIFIED (AVD) = Android 에뮬레이터 실측, (synthetic) = 합성 자료 테스트, (DEVICE) = 실제 기기(아직 없음).
 
-## [0.1.0] — 2026-12-09
+## [0.1.0] — 2026-12-10
 
 첫 공개 버전. AVD(Android 에뮬레이터)와 합성 자료로 검증했습니다. **실제 기기(공기계) 검증 전**입니다.
 
@@ -28,6 +28,11 @@
 - 보안 검증 중 발견: MVT 버전 조회가 업데이트 서버에 접속(→ `--disable-update-check`), adb 서버가 0.0.0.0:5353 mDNS 수신(→ `ADB_MDNS=0`), 조작된 summary.json 타입으로 분석 예외, 디스크 부족 시 트레이스백 종료.
 - 연결 방식(USB/네트워크)을 `adb devices -l` 실제 연결로 판정.
 - 보고서 미리 보기·증거 화면에 라우트별 CSP가 적용되지 않던 문제(미들웨어가 대시보드 CSP로 덮어씀).
+- ZAP active scan 발견: 보고서 CSP `style-src 'unsafe-inline'` → `<style>` SHA-256 해시 + `frame-ancestors 'none'`(헤더에만, meta에서는 무효라 제외), 오류 응답에 Content-Type(text/plain).
+- `trust verify` 실검사: strace가 SIGTERM을 막아(`-o FILE PROG`의 기본 -I3) 끝나지 않던 문제 → `-I2`, 검사 후 adb 서버 정지, SIGTERM→SIGKILL, 패킷 캡처는 항상 정지. 실검사 실패 시 network·integrity도 BLOCKED로 기록. 입력 처리 검사에서 trust.yaml 자기 검사 테스트 제외(순환).
+
+### 문서
+- README 화면 갤러리 8장(AVD 케이스, 헤드리스 Firefox, 토큰·시리얼·IP 가림 확인, PNG 메타데이터 제거).
 - 엔진 lock에 해시가 없는 엔진을 "해당 없음"으로 통과시키던 동작 → 해시 없으면 미검증.
 
 ### 알려진 제한

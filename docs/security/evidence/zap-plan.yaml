@@ -1,0 +1,23 @@
+env:
+  contexts:
+  - name: hacknyang
+    urls: ["http://127.0.0.1:41973/"]
+    includePaths: ["http://127.0.0.1:41973/.*"]
+    excludePaths: ["http://127.0.0.1:41973/scan.*", "http://127.0.0.1:41973/progress.*"]
+  parameters: {failOnError: true, progressToStdout: true}
+jobs:
+- type: replacer
+  rules:
+  - {description: session, matchType: req_header, matchString: Cookie, replacementString: "hn_session=<token>"}
+- type: spider
+  parameters: {context: hacknyang, maxDuration: 2, processForm: false, postForm: false}
+- type: passiveScan-wait
+  parameters: {maxDuration: 5}
+- type: activeScan
+  parameters: {context: hacknyang, maxRuleDurationInMins: 2, maxScanDurationInMins: 20}
+- type: passiveScan-wait
+  parameters: {maxDuration: 5}
+- type: report
+  parameters: {template: traditional-html, reportDir: "~/HackNyangLab/security/trust-20261210-023828-fd68", reportFile: zap-out}
+- type: report
+  parameters: {template: traditional-json, reportDir: "~/HackNyangLab/security/trust-20261210-023828-fd68", reportFile: zap-out}

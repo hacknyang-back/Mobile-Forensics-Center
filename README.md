@@ -85,8 +85,18 @@ flowchart LR
 
 ## 화면 갤러리
 
+| 개요 | 검사 결과 |
+|---|---|
+| <img src="docs/screenshots/overview.png" alt="개요: 연결 기기, 최근 판정, 검사 횟수, IOC 갱신일, 엔진 검증, 판정 추이" width="420"> | <img src="docs/screenshots/case.png" alt="검사 결과: 요약 판정, 지금 할 일, 항목별 근거" width="420"> |
+| **검사 기록·비교** | **종합 보고서** |
+| <img src="docs/screenshots/cases.png" alt="검사 기록: 판정·기간 필터, 두 검사 비교" width="420"> | <img src="docs/screenshots/report.png" alt="단일 HTML 종합 보고서" width="420"> |
+| **엔진** | **Trust Center** |
+| <img src="docs/screenshots/engines.png" alt="엔진: 버전, SHA-256, MVT 환경 지문, 검증 상태" width="420"> | <img src="docs/screenshots/trust.png" alt="Trust Center: 10개 자체 검사, 도구 버전, 원본 증거, 표준 매핑, 외부 검증 없음" width="420"> |
+| **탐지 규칙·IOC** | **기기** |
+| <img src="docs/screenshots/rules.png" alt="IOC: 캠페인, 출처 기관, 날짜, 고유/전체 지표 수" width="420"> | <img src="docs/screenshots/devices.png" alt="기기: 시리얼 가림, 연결 방식, 모델, 보안 패치" width="420"> |
+
 > [!NOTE]
-> 화면 스크린샷은 다음 커밋에서 추가합니다. AVD(에뮬레이터) 검사 케이스로 콘솔을 헤드리스 브라우저에서 읽기 전용 촬영하고, 접속 토큰·시리얼·ADB 키 지문·IP를 가린 뒤 `docs/screenshots/`에 둘 예정입니다. 콘솔 메뉴: 개요 · 기기 · 새 검사 · 검사 기록·비교 · 보고서 · 탐지 규칙·IOC · 엔진 · Trust Center · 감사 로그.
+> **촬영 조건:** Android 에뮬레이터(AVD, Google `sdk_gphone64_x86_64`, Android 17, 보안 패치 2026-08-05)를 네트워크 ADB로 검사한 케이스(`20261210-014243-e15f28`, 개인정보 없음)를 콘솔(`127.0.0.1`)에 띄우고, 읽기 전용 GET으로 받은 페이지를 헤드리스 Firefox 130(창 폭 1440px)으로 촬영했습니다. 접속 토큰은 주소에 넣지 않았고(쿠키), 시리얼은 콘솔이 앞 두 글자만 남기고 가리며, ADB 키 지문·IP·홈 경로는 화면에 나오지 않음을 이미지마다 확인했습니다. PNG 메타데이터는 지웠습니다. 검사 결과 화면은 "자세히 보기"를 펼친 상태입니다.
 
 ## 아키텍처
 
@@ -175,13 +185,13 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 
 ## 검증 기록
 
-**v0.1.0**은 2026-12-09 VMware Ubuntu 22.04 VM과 Android 에뮬레이터(AVD, 네트워크 ADB)에서 기록했습니다. 실기기 결과는 없습니다. [보안 검증 결과표](docs/security/verification.md) · [Trust Center 원자료](docs/security/trust.yaml) · [프로젝트 상태](PROJECT_STATUS.md) · [변경 이력](CHANGELOG.md)
+**v0.1.0**은 2026-12-09~10 VMware Ubuntu 22.04 VM과 Android 에뮬레이터(AVD, 네트워크 ADB)에서 기록했습니다. 실기기 결과는 없습니다. [보안 검증 결과표](docs/security/verification.md) · [Trust Center 원자료](docs/security/trust.yaml) · [프로젝트 상태](PROJECT_STATUS.md) · [변경 이력](CHANGELOG.md)
 
 | 범위 | 기록 |
 | --- | --- |
 | 전체 흐름 (AVD) | `hacknyang scan` ADB → AndroidQF → 무결성 → MVT → 분석 완료, collector 잔존 0, 화면·보고서 일치 — VERIFIED (AVD) |
-| 자동 테스트 | 258개 중 257 통과. 실패 1건은 Trust Center 원자료(`trust.yaml`)가 아직 `trust verify` 자동 생성본이 아니라는 검사로, 다음 `trust verify` 실행으로 갱신 예정 |
-| 보안 검사 10종 | Bandit HIGH·MEDIUM 0, pip-audit 취약점 0, gitleaks 이력·작업 트리 0, ZAP 경고 0, ClamAV 감염 0, TShark·strace 검사로 생긴 외부 통신 0(발견 2건 수정 후), 원본 해시 불일치 0, 접근 통제 테스트 통과 — [결과표](docs/security/verification.md) |
+| 자동 테스트 | 262개 모두 통과 |
+| 보안 검사 10종 | `hacknyang trust verify` 10/10 PASS (2026-12-10, 커밋 `3602037`): Bandit HIGH·MEDIUM 0, pip-audit 취약점 0, gitleaks 이력·작업 트리 0, ZAP active scan High·Medium·Low 0, ClamAV 파일 3,008개 감염 0, 실제 AVD 검사(430초)를 strace·TShark로 관찰해 외부 통신 0·기기 상태 변경 adb 명령 0, 수집물 해시 불일치 0, 접근 통제 테스트 41개 통과. 이번 실행에서 ZAP가 찾은 보고서 CSP 경고 3건(`style-src 'unsafe-inline'`, meta `frame-ancestors`, Content-Type 누락)은 수정 후 재검사 — [Trust Center 원자료](docs/security/trust.yaml) · [결과표](docs/security/verification.md) |
 | 엔진 무결성 | `engines verify` 통과: MVT 의존성 34개 PyPI wheel SHA-256 대조 일치, 골든 케이스 회귀 시험(테스트 IOC 양성 30 · 음성 0) |
 | 탐지 실증 | TC-DET-01 기준 상태 · TC-DET-04 테스트 IOC — PASS (AVD). TC-DET-02·03 AVD 조작 대기 |
 | 실기기 | **예정** — 공기계 USB 검사, TC-DET 실기기, 오프라인·분리 시험([미션 A~D](PROJECT_STATUS.md#3-내일-할-일)) |

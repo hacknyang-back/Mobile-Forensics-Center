@@ -1,0 +1,15 @@
+{
+ "case_id": "20261210-021932-b926fd",
+ "overall": "completed",
+ "integrity": "ok",
+ "files": 18,
+ "hashes_csv": {
+  "present": true,
+  "match": 15,
+  "mismatch": 0,
+  "unparsed_rows": 0
+ },
+ "not_listed": 0,
+ "after_mvt": "ok",
+ "after_mvt_mismatch": 0
+}

@@ -1,0 +1,13 @@
+{
+ "case_id": "20261210-021932-b926fd",
+ "target": "<검사 대상 기기>",
+ "executables": {
+  "python": 1,
+  "adb": 1474,
+  "androidqf": 2,
+  "mvt-android": 2
+ },
+ "external_connect": [],
+ "non_loopback_bind": [],
+ "state_changing_adb": []
+}

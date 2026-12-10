@@ -1,6 +1,6 @@
 # 프로젝트 상태 — HackNyang MFC v0.1.0
 
-기준일 2026-12-09. 상세 근거: [보안 검증 결과표](docs/security/verification.md) · [검증 요약](docs/security/run-summary.md) · [엔진 버전](docs/versions.md) · [변경 이력](CHANGELOG.md)
+기준일 2026-12-10. 상세 근거: [보안 검증 결과표](docs/security/verification.md) · [검증 요약](docs/security/run-summary.md) · [엔진 버전](docs/versions.md) · [변경 이력](CHANGELOG.md)
 
 ## 1. 완료
 
@@ -13,6 +13,7 @@
 | 단계 5 (AVD 부분) | TC-DET-01·04, 비교·테스트 IOC 도구 | PASS (AVD) |
 | 콘솔 확장 | 9개 메뉴, 엔진 lock·engines check/verify, Trust Center | PASS (AVD + synthetic) |
 | 신뢰 근거 | MVT 환경 무결성(RECORD + PyPI wheel 해시), `trust verify` 자동 생성, 증거 링크·표준 매핑, SBOM·체크섬 | PASS (AVD + synthetic) |
+| Trust Center 근거 | `trust verify` 10/10 PASS(2026-12-10, 커밋 `3602037`, 실제 AVD 검사 포함), 테스트 262개 통과, 화면 스크린샷 8장(`docs/screenshots/`) | VERIFIED (AVD) |
 
 ## 2. 진행 중
 
@@ -20,7 +21,6 @@
 |---|---|---|
 | TC-DET-02 신규 앱 / 03 권한 변경 (AVD) | 도구·합성 검증 완료 | AVD에서 앱 설치·접근성 켜기/끄기(사용자 조작) 후 비교 |
 | Platform-Tools 37.0.4 | 공개 확인(`engines check`) | 공식 배포본 설치 → `engines verify` (현재 37.0.3 유지) |
-| Trust Center 근거(`trust verify`) | 코드·테스트 완료. 첫 실제 실행(AVD 검사 + strace + 캡처)이 adb 서버 데몬의 파이프 점유로 멈춰 중단 → 원인 수정·회귀 테스트 추가. `docs/security/trust.yaml`은 아직 예전 수동 형식이라 테스트 1건(`test_repo_trust_yaml_is_generated_and_untampered`)이 실패한다 | **내일 trust verify로 갱신**(`hacknyang trust verify --cases-root <AVD 루트> --connect <avd-host>:15555`), 이어서 화면 스크린샷 촬영(`docs/screenshots/`, README 갤러리) 후 v0.1.0 태그 |
 | 표준 매핑 | 자체 해석으로 표기 | 각 조항 원문 대조(OWASP ASVS 4.0.3, ISO/IEC 27037:2012, NIST SP 800-101 Rev.1) |
 
 ## 3. 내일 할 일

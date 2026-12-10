@@ -1,25 +1,235 @@
-# Trust Center 표시 데이터. 근거 문서: docs/security/verification.md, docs/versions.md.
-# 값을 바꿀 때는 verification.md를 먼저 갱신한다(tests/security/test_console.py가 도구·결과 문구 대조).
-updated: '2026-12-09'
-target: 커밋 5511b1b 기준 단계 4 보안 검증 + 3a27349 탐지 실증
-tests: {passed: 231, failed: 0, date: '2026-12-09'}
+# 자동 생성: hacknyang trust verify. 손으로 고치지 않는다(digest가 checks와 맞지 않으면 테스트 실패).
+# 원본 출력: ~/HackNyangLab/security/trust-<UTC>/, 가린 증거: docs/security/evidence/
+generator: hacknyang trust verify
+updated: 2026-12-10 11:47
+commit: '3602037'
+tests:
+  passed: 261
+  failed: 0
 checks:
-  - {area: 정적 분석(SAST), tool: Bandit, version: 1.9.4, date: '2026-12-09', result: 'HIGH·MEDIUM 0, LOW 6(오탐·수용)', ok: true, evidence: verification.md A-1}
-  - {area: 의존성 취약점(SCA), tool: pip-audit, version: 2.10.1, date: '2026-12-09', result: '의존성 49개 중 알려진 취약점 0', ok: true, evidence: verification.md A-2}
-  - {area: 비밀정보·원본 유출, tool: gitleaks, version: 8.30.1, date: '2026-12-09', result: 'Git 이력·작업 폴더 0건, 추적 원본 0', ok: true, evidence: verification.md A-3}
-  - {area: 웹 취약점(DAST), tool: ZAP, version: 2.17.1, date: '2026-12-09', result: '로그인 상태 URL 10개, 경고 0', ok: true, evidence: verification.md A-4}
-  - {area: 엔진 악성코드, tool: ClamAV, version: 1.5.4, date: '2026-12-09', result: '엔진·도구 파일 3008개, 감염 0', ok: true, evidence: verification.md A-5}
-  - {area: 외부 통신, tool: TShark, version: 3.6.2, date: '2026-12-09', result: '검사 중 외부 통신 0(검사 대상 기기 연결만)', ok: true, evidence: verification.md C절}
-  - {area: 프로세스 행위, tool: strace, version: apt, date: '2026-12-09', result: '외부 통신 2건 발견 → 수정 → 0, 기기 변경 명령 0', ok: true, evidence: verification.md C절}
-  - {area: 원본 무결성, tool: sha256sum + hashes.csv, version: '-', date: '2026-12-09', result: '매 검사 MVT 전후 일치, hashes.csv 불일치 0', ok: true, evidence: verification.md A-8}
-  - {area: 입력 검증, tool: pytest, version: '-', date: '2026-12-09', result: '명령 삽입·손상 입력·XSS·경로 이탈 테스트 통과', ok: true, evidence: verification.md B절}
-  - {area: 접근 통제, tool: pytest + ss/stat, version: '-', date: '2026-12-09', result: '127.0.0.1만, 토큰·Host·Origin·CSRF, 결과 파일 본인만', ok: true, evidence: verification.md A-10}
+- id: sast
+  area: 정적 분석(SAST)
+  tool: Bandit
+  asvs: V5.3.8 OS 명령 삽입 방지
+  iso27037: '-'
+  nist: '-'
+  version: bandit 1.9.4
+  ok: true
+  status: PASS
+  result: 'HIGH 0, MEDIUM 0, LOW 12(B404, B603, B607: subprocess 인자 리스트·shell=False, 개발 도구의 PATH 실행 — 검토 후 수용)'
+  data:
+    HIGH: 0
+    MEDIUM: 0
+    LOW: 12
+  date: '2026-12-10'
+  evidence:
+  - file: bandit.json
+    sha256: 3cb4d897dacb356ae2a1a29734227edd35a1d29ff3142952ada0660ca0dc6699
+  external: null
+- id: sca
+  area: 의존성 취약점(SCA)
+  tool: pip-audit
+  asvs: V14.2.1 구성요소 취약점 점검
+  iso27037: '-'
+  nist: '-'
+  version: pip-audit 2.10.1
+  ok: true
+  status: PASS
+  result: 의존성 51개(개발 도구 포함) 중 알려진 취약점 0
+  data:
+    deps: 51
+    vulns: 0
+  date: '2026-12-10'
+  evidence:
+  - file: pip-audit.json
+    sha256: ba462c6c3d0051d37a8022502beb269a32324e95187c81200151af9e492997e9
+  external: null
+- id: secret
+  area: 비밀정보·원본 유출
+  tool: gitleaks
+  asvs: V2.10.4 비밀정보를 소스에 두지 않음
+  iso27037: '-'
+  nist: '-'
+  version: 8.30.1
+  ok: true
+  status: PASS
+  result: Git 이력 0건, 작업 폴더 0건, 추적 원본 0개
+  data:
+    git: 0
+    dir: 0
+    tracked_raw: 0
+  date: '2026-12-10'
+  evidence:
+  - file: gitleaks-git.json
+    sha256: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+  - file: gitleaks-dir.json
+    sha256: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+  - file: tracked-raw.txt
+    sha256: 39da6066ff582db6f16bdc846a0a17d8425dee6d20950eefd6aa9cb9cf0da9d0
+  external: null
+- id: dast
+  area: 웹 취약점(DAST)
+  tool: ZAP
+  asvs: V3.4 쿠키 세션 · V4.2.2 CSRF · V5.3 삽입 · V14.4 HTTP 보안 헤더
+  iso27037: '-'
+  nist: '-'
+  version: 2.17.1
+  ok: true
+  status: PASS
+  result: '합성 케이스 대시보드(로그인 상태) spider 37개 URL + active scan: High 0, Medium 0, Low 0, 정보 1 (User Agent Fuzzer)'
+  data:
+    high: 0
+    medium: 0
+    low: 0
+    info: 1
+  date: '2026-12-10'
+  evidence:
+  - file: zap-report.html
+    sha256: 73b8a09cfd6f2e6048ea8d88f1ed9c0bfdd658bb997895942932d0f34d9ea210
+  - file: zap-report.json
+    sha256: 859da788ca6f4395e7a49c6076274a465c386e5303090a637a21c198270dcdc1
+  - file: zap-plan.yaml
+    sha256: 5634a45bf1def2a77f52322a955a687f94fbfab4671b895d667cf450decad7e2
+  external: null
+- id: malware
+  area: 엔진 악성코드
+  tool: ClamAV
+  asvs: V10.2 악성 코드 탐색
+  iso27037: 5.3.4 정당성(검증된 도구 사용)
+  nist: 3 포렌식 도구
+  version: ClamAV 1.5.4/28206/Wed Dec  9 15:24:59 2026
+  ok: true
+  status: PASS
+  result: 엔진·도구 파일 3008개(폴더 339), 감염 0
+  data:
+    files: 3008
+    infected: 0
+  date: '2026-12-10'
+  evidence:
+  - file: clamav.log
+    sha256: f9ea96befe530bc9a093cfc8eb2a822892d51aaafe6c1f0bc59e3fd0b569ee5b
+  external: null
+- id: network
+  area: 외부 통신
+  tool: TShark
+  asvs: V10.2.1 무단 외부 통신 없음
+  iso27037: '-'
+  nist: 4.3 격리(검사 중 외부 통신 차단)
+  version: TShark (Wireshark) 3.6.2 (Git v3.6.2 packaged as 3.6.2-2)
+  ok: true
+  status: PASS
+  result: '검사 중 캡처(430초) vs 같은 길이 기준 캡처: 검사로 생긴 외부 통신 0건(검사 대상 기기 연결만), 기준선에 없던 배경 통신 3건(다른 프로세스)'
+  data:
+    ours: 0
+    new: 3
+  date: '2026-12-10'
+  evidence:
+  - file: tshark-conv-scan.txt
+    sha256: 5828af17320baf9ca9bd81b2f25ff79bf63665b7e02b5031a01f50c787be7a58
+  - file: tshark-conv-baseline.txt
+    sha256: 429fb3e59042a532554f57942a63f864d2ffb0f8b5eb32f5f11d76d665c146ed
+  - file: tshark-compare.json
+    sha256: 100840ce67f65267d7c660b825c98292d2b6653dc2af37d2f108a6331c671482
+  external: null
+- id: behavior
+  area: 프로세스 행위
+  tool: strace
+  asvs: V10.2.1 무단 외부 통신 없음
+  iso27037: 5.4.4 획득(원본 변경 최소화)
+  nist: 5 획득
+  version: strace -- version 5.16
+  ok: true
+  status: PASS
+  result: 'AVD 검사 20261210-021932-b926fd(430초): 실행 파일 adb, androidqf, mvt-android, python; 외부 connect 0, 루프백 외 bind 0, 기기 상태 변경 adb 명령 0'
+  data:
+    external: 0
+    writes: 0
+  date: '2026-12-10'
+  evidence:
+  - file: strace-summary.json
+    sha256: 62db1d79eac3c819f8b4d1c73b1280129ff701eff4e9740cebcc61dbb0af8504
+  external: null
+- id: integrity
+  area: 원본 무결성
+  tool: sha256sum + hashes.csv
+  asvs: '-'
+  iso27037: 5.4.5 보존 · 6.1 연계 보관
+  nist: 4 보존 · 5 획득(해시 검증)
+  version: sha256sum (GNU coreutils) 8.32
+  ok: true
+  status: PASS
+  result: 'AVD 검사 20261210-021932-b926fd: 수집물 18개 SHA-256 고정, hashes.csv 일치 15/불일치 0, MVT 후 재확인 불일치 0'
+  data:
+    files: 18
+  date: '2026-12-10'
+  evidence:
+  - file: integrity.json
+    sha256: ca93857347b139d120cea30af16ccb852048e758ae05f2ca26f962aac2a3c2c9
+  external: null
+- id: input
+  area: 입력 검증
+  tool: pytest
+  asvs: V5.1 입력 검증 · V5.3 출력 인코딩 · V12.3 파일 경로
+  iso27037: 5.3.2 반복성 · 5.3.3 재현성
+  nist: '-'
+  version: pytest 9.2.0
+  ok: true
+  status: PASS
+  result: 전체 테스트 261개 통과, 실패 0 (명령 삽입·손상 입력·XSS·경로 이탈·조작된 MVT 결과 포함)
+  data:
+    tests: 261
+    failures: 0
+    errors: 0
+    skipped: 0
+    passed: 261
+  date: '2026-12-10'
+  evidence:
+  - file: pytest.xml
+    sha256: 49dd26bc9158218c4b995326d39aeb549a1963501f63d07e499c74287c070e8c
+  external: null
+- id: access
+  area: 접근 통제
+  tool: pytest + ss/stat
+  asvs: V4.1 접근 통제 · V4.2.2 CSRF · V3.4 쿠키
+  iso27037: 5.4.5 보존(접근 제한)
+  nist: 4.4 보관
+  version: pytest 9.2.0, ss utility, iproute2-5.15.0, stat (GNU coreutils) 8.32
+  ok: true
+  status: PASS
+  result: 토큰·Host·Origin·CSRF·경로 이탈 테스트 41개 통과, 대시보드 127.0.0.1만 수신, 케이스 20261210-021932-b926fd 그룹·기타 권한 0개
+  data:
+    passed: 41
+    local_only: true
+    open_bits: 0
+  date: '2026-12-10'
+  evidence:
+  - file: pytest-access.xml
+    sha256: 34409aba0a81843f5465b30b2a1ac99dcdd77bf26229f20e6783ba6d31112c35
+  - file: ss-dashboard.txt
+    sha256: 0ccb25e939b2fb95e2d95194c7580018e66a4090bc4a6f16de04b28cc8e8d4ca
+  - file: case-perms.txt
+    sha256: dea9d6d0836b491d49e30751c870446c269be8abea1dfb3a7efe99e8261445bb
+  external: null
+digest: 9017f799bdd291614d332ed583137080b461decc8bd7862826ac5ece74b257aa
 detection:
-  - {id: TC-DET-01, name: 기준 상태, avd: PASS, device: 대기}
-  - {id: TC-DET-02, name: 신규 앱 탐지, avd: 대기, device: 대기}
-  - {id: TC-DET-03, name: 권한 변경 탐지, avd: 대기, device: 대기}
-  - {id: TC-DET-04, name: 테스트 IOC 양성·음성, avd: PASS, device: 대기}
+- id: TC-DET-01
+  name: 기준 상태
+  avd: PASS
+  device: 대기
+- id: TC-DET-02
+  name: 신규 앱 탐지
+  avd: 대기
+  device: 대기
+- id: TC-DET-03
+  name: 권한 변경 탐지
+  avd: 대기
+  device: 대기
+- id: TC-DET-04
+  name: 테스트 IOC 양성·음성
+  avd: PASS
+  device: 대기
 limits:
-  - 공기계(실기기) 검증 전입니다. 결과는 AVD(에뮬레이터)와 합성 자료 기준입니다.
-  - 외부 인증·외부 침투 테스트는 받지 않았습니다.
-  - 검사 결과는 감염되지 않았음을 보증하지 않습니다(IOC에 없는 위협은 찾지 못할 수 있음).
+- 공기계(실기기) 검증 전입니다. 결과는 AVD(에뮬레이터)와 합성 자료 기준입니다.
+- 외부 검증(제3자 인증·침투 테스트·표준 기관 심사)은 받지 않았습니다. 아래 표의 '외부 검증' 칸은 모두 비어 있습니다.
+- 표준 매핑은 HackNyang의 자체 해석입니다. 해당 표준을 충족한다는 인증이 아닙니다.
+- 검사 결과는 감염되지 않았음을 보증하지 않습니다(IOC에 없는 위협은 찾지 못할 수 있음).
