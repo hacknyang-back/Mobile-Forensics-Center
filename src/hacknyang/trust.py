@@ -267,6 +267,9 @@ def _junit(path: Path) -> dict:
     return a
 
 
+SELF_TEST = "tests/security/test_trust.py::test_repo_trust_yaml_is_generated_and_untampered"
+
+
 def _pytest(cx: Ctx, name: str, extra: list[str]) -> dict | None:
     xml = cx.raw / name
     run([str(VENV_BIN / "pytest"), "-q", "-p", "no:cacheprovider", f"--junitxml={xml}", *extra], 1800, cwd=REPO)
@@ -275,7 +278,8 @@ def _pytest(cx: Ctx, name: str, extra: list[str]) -> dict | None:
 
 def c_input(cx: Ctx) -> dict:
     ver = first_line([str(VENV_BIN / "pytest"), "--version"])
-    a = _pytest(cx, "pytest-out.xml", [])
+    # 저장소 trust.yaml 검사는 이 명령이 만드는 결과물을 보므로 제외(순환)
+    a = _pytest(cx, "pytest-out.xml", ["--deselect", SELF_TEST])
     if a is None:
         return blocked(ver, "pytest 실행 실패")
     cx.save("input", "pytest.xml", (cx.raw / "pytest-out.xml").read_text("utf-8"))
