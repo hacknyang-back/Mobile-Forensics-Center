@@ -7,6 +7,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import mimetypes
 import re
 import secrets
 import subprocess
@@ -55,6 +56,11 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 THEME_BACK_RE = re.compile(r"^/(?:cases/\d{8}-\d{6}-[0-9a-f]{6}|cases/compare|progress|" + "|".join(m["href"][1:] for m in NAV) + r")$")
 env.globals.update(NAV=NAV, LEVELS=LEVELS, OVERALL=OVERALL, MODE_LABEL=console.MODE_LABEL)
 env.filters["num"] = lambda v: f"{v:,}" if isinstance(v, int) else v
+
+
+# Windows는 파일 형식을 레지스트리에서 읽어 PC마다 다르다 → nosniff 아래에서 글꼴·스크립트가 막히지 않게 고정
+for _ext, _mime in ((".woff2", "font/woff2"), (".js", "text/javascript"), (".css", "text/css"), (".png", "image/png")):
+    mimetypes.add_type(_mime, _ext)
 
 
 class ScanJob:

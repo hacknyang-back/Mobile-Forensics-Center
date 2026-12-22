@@ -41,7 +41,7 @@ def test_tc_sec_03_package_single_argv(monkeypatch):
     seen = []
     monkeypatch.setattr(E, "run", lambda args, timeout, cwd=None: seen.append(args))
     E.Adb(Path("/x/adb"), "emulator-5554").package_dump("com.example.app")
-    assert seen == [["/x/adb", "-s", "emulator-5554", "shell", "dumpsys", "package", "com.example.app"]]
+    assert seen == [[str(Path("/x/adb")), "-s", "emulator-5554", "shell", "dumpsys", "package", "com.example.app"]]
     for bad in ["com.a|id", "com.a'b", "com.a\nreboot", "com.a>x", "com.a b"]:
         with pytest.raises(ValueError):
             E.Adb(Path("/x/adb"), "s").package_dump(bad)

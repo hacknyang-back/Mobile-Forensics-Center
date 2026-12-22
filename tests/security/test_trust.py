@@ -9,9 +9,12 @@ from pathlib import Path
 
 import pytest
 import yaml
+from fakes import WINDOWS
 from fastapi.testclient import TestClient
 
 from hacknyang import console, enginelock, trust, web
+
+linux_only = pytest.mark.skipif(WINDOWS, reason="trust verify는 Linux 전용(docs/windows/PORTING.md)")
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT, TOKEN, BASE = 8765, "t" * 43, "http://127.0.0.1:8765"
@@ -107,6 +110,7 @@ def tdir(tmp_path, monkeypatch):
     return tmp_path
 
 
+@linux_only
 def test_cmd_verify_only_reruns_selected_and_writes_digest(tdir, monkeypatch):
     calls = []
 
@@ -146,6 +150,7 @@ def test_mapping_matches_verified_clause_table():
         assert used == verified, key
 
 
+@linux_only
 def test_blocked_runner_error_is_recorded_not_raised(tdir, monkeypatch):
     monkeypatch.setattr(trust, "RUNNERS", {c: (lambda cx: 1 / 0) for c in trust.CHECK_IDS})
     assert trust.cmd_verify(None, None, ["sast"]) == 1
@@ -229,6 +234,7 @@ def test_report_preview_keeps_its_own_csp(client):
     assert r.headers["content-security-policy"] == web.CSP
 
 
+@linux_only
 def test_live_scan_stops_on_last_line_even_if_daemon_holds_pipe(tdir, monkeypatch):
     """adb 서버 데몬처럼 stdout을 물고 남는 자식이 있어도, 검사의 마지막 줄을 보면 끝낸다(이전: EOF를 무한 대기)."""
     import subprocess as sp
@@ -256,6 +262,7 @@ def test_live_scan_stops_on_last_line_even_if_daemon_holds_pipe(tdir, monkeypatc
     assert calls == [["kill-server"]]  # 남은 adb 서버를 멈춰 strace가 끝나게 함
 
 
+@linux_only
 def test_stop_escalates_to_sigkill_when_sigterm_ignored():
     """strace '-o FILE PROG'는 기본으로 SIGTERM을 막는다(-I3). 그래도 그룹을 반드시 끝낸다."""
     import subprocess as sp
@@ -267,6 +274,7 @@ def test_stop_escalates_to_sigkill_when_sigterm_ignored():
     assert p.poll() is not None
 
 
+@linux_only
 def test_live_scan_error_blocks_dependents_and_stops_capture(tdir, monkeypatch):
     import subprocess as sp
     import sys

@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 20
     env:
       PYTHONUTF8: "1" # 시험 코드가 읽는 한국어 파일용. 제품은 이 설정 없이도 돌아야 한다(test_serve_starts_in_a_plain_process)
+      LOGNAME: mfc-ci # 실행기 계정 이름 runner가 증거 파일의 일반 단어와 겹쳐 "사용자 이름 노출"로 잘못 걸린다
     steps:
       - uses: actions/checkout@v4
         with:

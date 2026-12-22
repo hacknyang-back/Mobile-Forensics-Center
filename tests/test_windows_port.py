@@ -231,7 +231,8 @@ def test_case_folder_acl_is_private(tmp_path):
     assert (case / "adb" / "x.txt").read_bytes() == b"a\nb"
     for p in (case, case / "adb", case / "adb" / "x.txt"):
         script = f"(Get-Acl -LiteralPath '{p}').Access | ForEach-Object {{ $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value }}"
-        out = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=60)
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=60,
+                             env={k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"})  # pwsh 7 모듈 경로가 섞이면 Get-Acl을 못 찾는다
         sids = set(out.stdout.split())
         me = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True, timeout=30).stdout
         allowed = {"S-1-5-18", "S-1-5-32-544", "S-1-3-4", me.strip().rsplit(",", 1)[-1].strip('"')}

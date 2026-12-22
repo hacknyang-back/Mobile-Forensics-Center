@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from fakes import assert_private, fake_exe
+from fakes import WINDOWS, assert_private, fake_exe
 from fastapi.testclient import TestClient
 
 from hacknyang import console, enginelock, engines, web
@@ -217,9 +217,13 @@ def test_compare_validation_and_result(con):
 
 # ---------------------------------------------------------------- 탐지 규칙·IOC
 
+# Windows 파일 이름에는 <>가 올 수 없어 &로 이스케이프를 본다
+IOC_XSS, IOC_ESCAPED = ("&img=x.stix2", "&amp;img=x") if WINDOWS else ("<img src=x onerror=alert(1)>.stix2", "&lt;img src=x")
+
+
 def test_rules_page_escapes_and_flags_test_ioc(con, monkeypatch, tmp_path):
     client, _, _, iocdir, _ = con
-    (iocdir / "<img src=x onerror=alert(1)>.stix2").write_text('{"objects":[{"type":"indicator"}]}')
+    (iocdir / IOC_XSS).write_text('{"objects":[{"type":"indicator"}]}')
     (iocdir / "hacknyang-test-positive.stix2").write_text('{"objects":[{"type":"indicator"}]}')
     (iocdir / "broken.stix2").write_text("{not json")
     (iocdir.parent / "latest_indicators_update").write_text(str(int((datetime.now() - timedelta(days=45)).timestamp())))
@@ -227,7 +231,7 @@ def test_rules_page_escapes_and_flags_test_ioc(con, monkeypatch, tmp_path):
     rules.write_text(f"version: 9\nnote: '{XSS}'\n")
     monkeypatch.setattr(console, "RULES_PATH", rules)
     t = client.get("/rules").text
-    assert XSS not in t and "&lt;script&gt;" in t and "<img src=x" not in t and "&lt;img src=x" in t
+    assert XSS not in t and "&lt;script&gt;" in t and "<img src=x" not in t and IOC_ESCAPED in t
     assert "테스트 IOC 파일이 기본 지표 폴더에 있습니다" in t and "확인 불가" in t
     assert "45일이 지났습니다" in t and "mvt-android download-iocs" in t
 
@@ -304,7 +308,7 @@ def test_lock_check_detects_version_and_hash_change():
 
 
 def test_lock_matches_versions_md():
-    lock = enginelock.load_lock()
+    lock = enginelock.load_lock(ROOT / "engines.lock")
     doc = (ROOT / "docs" / "versions.md").read_text()
     for k, e in lock["engines"].items():
         assert str(e["version"]) in doc, k
@@ -313,6 +317,7 @@ def test_lock_matches_versions_md():
 
 
 def test_engines_check_offline_parsing(capsys, monkeypatch):
+    monkeypatch.setattr(enginelock, "LOCK_PATH", ROOT / "engines.lock")  # Windows lock은 아직 비어 있다
     monkeypatch.setattr(enginelock, "installed", lambda paths=None: {
         k: {"version": v["version"], "sha256": v["sha256"]} for k, v in enginelock.load_lock()["engines"].items()})
     pages = {enginelock.UPSTREAM["androidqf"]: b'{"tag_name": "v1.9.0"}',
@@ -356,14 +361,18 @@ def test_verify_updates_lock_only_on_pass(tmp_path, monkeypatch):
                                                          "wheel": "mvt-2027.1.1-py3-none-any.whl", "wheel_sha256": "1" * 64}
 
 
+BIN = "Scripts" if WINDOWS else "bin"
+
+
 def _fake_mvt_env(tmp_path):
     """합성 uv 도구 환경: bin/mvt-android + site-packages/demo-1.0.dist-info(RECORD)."""
     env = tmp_path / "mvtenv"
-    site = env / "lib" / "python3.12" / "site-packages"
+    site = env / "Lib" / "site-packages" if WINDOWS else env / "lib" / "python3.12" / "site-packages"
+    scripts, up = ("Scripts", "../..") if WINDOWS else ("bin", "../../..")
     (site / "demo").mkdir(parents=True)
-    (env / "bin").mkdir()
-    (env / "bin" / "mvt-android").write_text("#!/bin/sh\n")
-    (env / "bin" / "python3").write_text("py")
+    (env / scripts).mkdir()
+    (env / scripts / "mvt-android").write_text("#!/bin/sh\n")
+    (env / scripts / ("python.exe" if WINDOWS else "python3")).write_text("py")
     (env / "pyvenv.cfg").write_text("version_info = 3.12.16\n")
     (site / "demo" / "__init__.py").write_text("x = 1\n")
     di = site / "demo-1.0.dist-info"
@@ -371,7 +380,7 @@ def _fake_mvt_env(tmp_path):
     (di / "METADATA").write_text("Metadata-Version: 2.1\nName: Demo\nVersion: 1.0\n")
     (di / "WHEEL").write_text("Wheel-Version: 1.0\nTag: py3-none-any\n")
     rec = (f"demo/__init__.py,sha256={enginelock._b64sha256(site / 'demo' / '__init__.py')},6\n"
-           f"../../../bin/mvt-android,sha256={enginelock._b64sha256(env / 'bin' / 'mvt-android')},10\n"
+           f"{up}/{scripts}/mvt-android,sha256={enginelock._b64sha256(env / scripts / 'mvt-android')},10\n"
            "demo-1.0.dist-info/RECORD,,\n")
     (di / "RECORD").write_text(rec)
     return env, site, rec
@@ -379,16 +388,16 @@ def _fake_mvt_env(tmp_path):
 
 def test_mvt_env_detects_tampered_file(tmp_path):
     env, site, _ = _fake_mvt_env(tmp_path)
-    a = enginelock.mvt_env(env / "bin" / "mvt-android")
+    a = enginelock.mvt_env(env / BIN / "mvt-android")
     assert a["files_bad"] == [] and a["packages"]["demo"]["version"] == "1.0" and a["sha256"]
     assert a["packages"]["_interpreter"]["version"] == "3.12.16"
     (site / "demo" / "__init__.py").write_text("import os; os.system('x')\n")  # 설치 후 변조
-    b = enginelock.mvt_env(env / "bin" / "mvt-android")
+    b = enginelock.mvt_env(env / BIN / "mvt-android")
     assert b["files_bad"] == ["demo"]
-    (env / "bin" / "mvt-android").unlink()
-    (env / "bin" / "mvt-android").write_text("#!/bin/sh\n")
+    (env / BIN / "mvt-android").unlink()
+    (env / BIN / "mvt-android").write_text("#!/bin/sh\n")
     (site / "demo" / "__init__.py").write_text("x = 1\n")
-    assert enginelock.mvt_env(env / "bin" / "mvt-android")["sha256"] == a["sha256"]  # 되돌리면 같은 지문
+    assert enginelock.mvt_env(env / BIN / "mvt-android")["sha256"] == a["sha256"]  # 되돌리면 같은 지문
 
 
 def test_wheel_provenance_checks_digest_and_record(tmp_path):
@@ -398,7 +407,7 @@ def test_wheel_provenance_checks_digest_and_record(tmp_path):
     buf = _io.BytesIO()
     with _zf.ZipFile(buf, "w") as z:
         z.writestr("demo/__init__.py", "x = 1\n")
-        z.writestr("demo-1.0.dist-info/RECORD", rec.replace("../../../bin/mvt-android", "demo-1.0.data/scripts/x"))
+        z.writestr("demo-1.0.dist-info/RECORD", rec.replace("../../Scripts/mvt-android" if WINDOWS else "../../../bin/mvt-android", "demo-1.0.data/scripts/x"))
     whl = buf.getvalue()
     url = "https://files.pythonhosted.org/packages/demo-1.0-py3-none-any.whl"
 
@@ -407,12 +416,12 @@ def test_wheel_provenance_checks_digest_and_record(tmp_path):
                                      "url": url, "size": len(whl), "digests": {"sha256": digest}}]}).encode()
         return lambda u: meta if u == "https://pypi.org/pypi/demo/1.0/json" else whl
     good = hashlib.sha256(whl).hexdigest()
-    probs, out = enginelock.wheel_provenance(env / "bin" / "mvt-android", fetch_with(good))
+    probs, out = enginelock.wheel_provenance(env / BIN / "mvt-android", fetch_with(good))
     assert probs == [] and out["demo"]["wheel_sha256"] == good
-    probs, _ = enginelock.wheel_provenance(env / "bin" / "mvt-android", fetch_with("0" * 64))
+    probs, _ = enginelock.wheel_provenance(env / BIN / "mvt-android", fetch_with("0" * 64))
     assert probs and "SHA-256" in probs[0]
     (site / "demo-1.0.dist-info" / "RECORD").write_text(rec.replace("sha256=", "sha256=X", 1))
-    probs, _ = enginelock.wheel_provenance(env / "bin" / "mvt-android", fetch_with(good))
+    probs, _ = enginelock.wheel_provenance(env / BIN / "mvt-android", fetch_with(good))
     assert probs and "wheel과 다름" in probs[0]
 
 
@@ -547,6 +556,7 @@ def test_overview_excludes_verification_copies_and_labels_them(con):
     assert "엔진 검증" in client.get("/cases").text
 
 
+@pytest.mark.skipif(WINDOWS, reason="time.tzset은 POSIX 전용")
 def test_case_time_is_local_from_utc(monkeypatch):
     monkeypatch.setenv("TZ", "Asia/Seoul")
     import time
