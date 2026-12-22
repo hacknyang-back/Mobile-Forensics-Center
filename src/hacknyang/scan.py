@@ -240,6 +240,8 @@ def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) 
         r.stage("device", "failed", reason="no single authorized device",
                 devices=len(devs), states=sorted(set(devs.values())))
         r.say("[기기] 연결된 기기 확인 실패 — 기기가 1대이고 USB 디버깅이 승인되었는지 확인하세요")
+        if osplat.IS_WINDOWS:
+            r.say("[기기] 다른 프로그램(에뮬레이터, Android Studio 등)의 adb가 USB 기기를 먼저 잡고 있으면 보이지 않을 수 있습니다")
         return False
     r.secrets.append(serial)
     r.stage("device", "ok", kind=engines.transport(serial))  # --connect 여부가 아니라 실제 시리얼 형식
