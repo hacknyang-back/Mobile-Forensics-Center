@@ -11,13 +11,15 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import osplat
+
 CASE_ID_RE = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
 SUBDIRS = ("adb", "acquisition", "mvt", "integrity", "report")
 HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 def default_root() -> Path:
-    return Path.home() / "HackNyangLab" / "cases"
+    return osplat.data_root() / "cases"
 
 
 def new_case(root: Path) -> tuple[str, Path]:
@@ -88,7 +90,7 @@ def write_manifest(acq: Path, manifest: Path) -> int:
 def verify_manifest(acq: Path, manifest: Path) -> list[str]:
     """불일치·누락 파일의 상대 경로 목록. 빈 목록이면 일치."""
     bad = []
-    for line in manifest.read_text().splitlines():
+    for line in manifest.read_text("utf-8").splitlines():
         digest, _, rel = line.partition("  ")
         p = acq / rel
         if not p.is_file() or sha256_file(p) != digest:

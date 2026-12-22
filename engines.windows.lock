@@ -1,0 +1,14 @@
+# HackNyang MFC 검증된 엔진 — Windows (02 문서 11.1). `hacknyang engines verify`가 회귀 시험 통과 시에만 갱신한다.
+# 아직 Windows에서 회귀 시험을 통과하지 않아 비어 있다 → 모든 엔진이 "미검증 버전"으로 표시된다. Linux lock 값을 옮겨 적지 않는다.
+verified_at: ''
+evidence: ''
+engines:
+  adb:
+    version: null
+    sha256: null
+  androidqf:
+    version: null
+    sha256: null
+  mvt:
+    version: null
+    sha256: null

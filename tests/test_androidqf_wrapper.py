@@ -5,6 +5,9 @@ from pathlib import Path
 
 import pytest
 
+if sys.platform == "win32":
+    pytest.skip("1.8.3 pty 래퍼는 POSIX 전용(Windows는 1.8.4 무인 플래그)", allow_module_level=True)
+
 from hacknyang.androidqf import build_args, run_androidqf
 
 FAKE = Path(__file__).parent / "fixtures" / "fake_androidqf.py"

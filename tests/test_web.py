@@ -2,6 +2,7 @@
 import re
 
 import pytest
+from fakes import assert_private
 from fastapi.testclient import TestClient
 
 from hacknyang import web
@@ -183,7 +184,8 @@ def test_report_saved_into_case(env):
                     headers={"origin": BASE, "content-type": FORM})
     assert r.status_code == 200
     out = case / "report" / "report.html"
-    assert out.is_file() and out.stat().st_mode & 0o777 == 0o600
+    assert out.is_file()
+    assert_private(out, 0o600)
 
 
 def test_progress_js_uses_textcontent_only():

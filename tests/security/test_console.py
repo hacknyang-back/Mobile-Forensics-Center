@@ -1,13 +1,12 @@
 """관리 콘솔 페이지별 보안·정확성 테스트 — VERIFIED (synthetic). 실제 화면은 AVD 케이스로 따로 확인한다."""
 import hashlib
 import json
-import os
 import re
-import stat
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from fakes import assert_private, fake_exe
 from fastapi.testclient import TestClient
 
 from hacknyang import console, enginelock, engines, web
@@ -38,7 +37,7 @@ def lock_summary(case, verified=True, ioc_age=3):
 def con(tmp_path, monkeypatch):
     """실제 console.devices + 가짜 adb. 엔진 상태·IOC 폴더는 합성."""
     log = tmp_path / "adb.log"
-    monkeypatch.setenv("HACKNYANG_ADB", str(FIX / "fake_adb.py"))
+    monkeypatch.setenv("HACKNYANG_ADB", fake_exe("adb"))
     monkeypatch.setenv("FAKE_ADB_LOG", str(log))
     monkeypatch.setenv("FAKE_ADB_DEVICES", "192.0.2.1:15555:device")
     monkeypatch.setenv("FAKE_ADB_PROP", XSS)
@@ -473,7 +472,7 @@ def test_audit_records_actions_without_values(con, monkeypatch):
     assert recs[1]["case_id"] == c.name  # 검사 시작에 케이스 ID
     raw = p.read_text()
     assert TOKEN not in raw and tok not in raw and "192.168" not in raw and "R5CT" not in raw
-    assert stat.S_IMODE(os.stat(p).st_mode) == 0o600
+    assert_private(p, 0o600)
     t = client.get("/audit").text
     for label in ("검사 동의", "검사 시작", "보고서 저장", "분석하기 실행"):
         assert label in t

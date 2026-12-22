@@ -30,11 +30,13 @@ from pathlib import Path
 
 import yaml
 
+from . import osplat
+
 REPO = Path(__file__).resolve().parents[2]  # shortcut: 저장소 루트 직접 참조(개발 도구), 패키지 배포 시 제외
 TRUST_PATH = REPO / "docs" / "security" / "trust.yaml"
 EVIDENCE_DIR = REPO / "docs" / "security" / "evidence"
-RAW_ROOT = Path.home() / "HackNyangLab" / "security"
-TOOLS = Path.home() / "HackNyangLab" / "tools"
+RAW_ROOT = osplat.data_root() / "security"
+TOOLS = osplat.data_root() / "tools"
 VENV_BIN = Path(sys.executable).parent
 EVIDENCE_RE = re.compile(r"^[a-z0-9-]+\.(json|html|txt|xml|log|yaml)$")
 ADB_WRITE = ("install", "uninstall", "reboot", "push", "root", "remount", "disable-verity")
@@ -702,6 +704,9 @@ def write(checks: list[dict], path: Path | None = None) -> None:
 
 
 def cmd_verify(cases_root: Path | None, connect: str | None, only: list[str] | None = None) -> int:
+    if osplat.IS_WINDOWS:  # strace·TShark·clamscan·ZAP 기반이라 Windows용 대응 도구는 아직 없다(docs/windows/PORTING.md)
+        print("Trust Center 검사 10종은 현재 Linux 전용입니다. Windows에서는 지원하지 않습니다.")
+        return 2
     only = only or CHECK_IDS
     raw = RAW_ROOT / ("trust-" + datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2))
     raw.mkdir(mode=0o700, parents=True)

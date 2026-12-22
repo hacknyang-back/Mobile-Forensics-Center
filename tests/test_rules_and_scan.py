@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from fakes import WINDOWS, assert_private, fake_exe
 
 from hacknyang import case as C
 from hacknyang import engines as E
@@ -92,8 +93,8 @@ def test_safe_join_blocks_escape(tmp_path):
 def test_new_case_private(tmp_path):
     cid, case = C.new_case(tmp_path / "cases")
     assert C.CASE_ID_RE.fullmatch(cid)
-    assert case.stat().st_mode & 0o777 == 0o700
-    assert all((case / d).stat().st_mode & 0o777 == 0o700 for d in C.SUBDIRS)
+    for p in (case, *(case / d for d in C.SUBDIRS)):
+        assert_private(p, 0o700)
 
 
 def test_manifest_detects_tamper(tmp_path):  # TC-SEC-19
@@ -149,9 +150,9 @@ def test_mvt_corrupt_alerts_is_unknown(tmp_path, raw):  # TC-SEC-10
 
 @pytest.fixture
 def fakes(monkeypatch, tmp_path):
-    monkeypatch.setenv("HACKNYANG_ADB", str(FIX / "fake_adb.py"))
-    monkeypatch.setenv("HACKNYANG_ANDROIDQF", str(FIX / "fake_androidqf.py"))
-    monkeypatch.setenv("HACKNYANG_MVT", str(FIX / "fake_mvt.py"))
+    monkeypatch.setenv("HACKNYANG_ADB", fake_exe("adb"))
+    monkeypatch.setenv("HACKNYANG_ANDROIDQF", fake_exe("androidqf"))
+    monkeypatch.setenv("HACKNYANG_MVT", fake_exe("mvt"))
     monkeypatch.setenv("FAKE_ADB_LOG", str(tmp_path / "adb.log"))
     monkeypatch.setenv("FAKE_AQF_SCENARIO", "normal")
     monkeypatch.setenv("FAKE_MVT_SCENARIO", "none")
@@ -170,7 +171,8 @@ def test_scan_full_flow_completed(fakes, capsys):
     assert code == 0 and s["overall"] == "completed", s["stages"]
     st = s["stages"]
     assert st["adb"]["third_party_packages"] == 1 and st["adb"]["package_dumps"] == 1
-    assert st["androidqf"]["answered"] == {"Backup": "No backup", "Download": "Do not download any"}
+    if not WINDOWS:  # 질문 응답은 1.8.3(POSIX)만. 1.8.4는 플래그로 답한다
+        assert st["androidqf"]["answered"] == {"Backup": "No backup", "Download": "Do not download any"}
     assert st["integrity"]["status"] == "ok" and st["integrity_after_mvt"]["status"] == "ok"
     assert st["collector_residue"]["entries"] == 0
     # 비식별: summary·명령 기록·터미널에 시리얼·패키지명 원문 없음(TC-SEC-22, 7.5)

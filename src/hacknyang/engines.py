@@ -5,27 +5,27 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import osplat
+
 SERIAL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 PACKAGE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$")
 MAX_JSON = 64 * 1024 * 1024
-# adb 서버가 0.0.0.0:5353(mDNS)을 열지 않게 한다. 자식 프로세스(adb, AndroidQF)에 상속 (단계 4 strace 실측)
-os.environ.setdefault("ADB_MDNS", "0")
+osplat.configure_environment()  # ADB_MDNS=0, Windows는 MFC 전용 adb 포트·UTF-8
 
 
 def engine_paths() -> dict[str, Path]:
     """실행 파일 고정 경로. 환경변수는 테스트·장애 주입용 덮어쓰기."""
-    tools = Path.home() / "HackNyangLab" / "tools"
-    mvt = shutil.which("mvt-android") or str(Path.home() / ".local" / "bin" / "mvt-android")
+    tools = osplat.data_root() / "tools"
     return {
-        "adb": Path(os.environ.get("HACKNYANG_ADB", tools / "platform-tools" / "adb")),
-        "androidqf": Path(os.environ.get("HACKNYANG_ANDROIDQF", tools / "androidqf")),
-        "mvt-android": Path(os.environ.get("HACKNYANG_MVT", mvt)),
+        "adb": Path(os.environ.get("HACKNYANG_ADB", tools / "platform-tools" / osplat.exe_name("adb"))),
+        "androidqf": Path(os.environ.get("HACKNYANG_ANDROIDQF", tools / osplat.exe_name("androidqf"))),
+        "mvt-android": Path(os.environ.get("HACKNYANG_MVT", osplat.which_mvt())),
     }
 
 
@@ -56,13 +56,35 @@ def run(args: list[str], timeout: float, cwd: Path | None = None) -> Cmd:
         raise TypeError("args must be list[str]")
     t = time.monotonic()
     try:
-        p = subprocess.run(args, capture_output=True, timeout=timeout, shell=False, check=False, cwd=cwd)
+        if osplat.IS_WINDOWS:
+            p = _run_windows(args, timeout, cwd)
+        else:
+            p = subprocess.run(args, capture_output=True, timeout=timeout, shell=False, check=False, cwd=cwd)
     except subprocess.TimeoutExpired as e:
         return Cmd(args, None, e.stdout or b"", "timeout", round(time.monotonic() - t, 2), True)
     except OSError as e:  # 실행 파일 없음·권한 오류
         return Cmd(args, None, b"", type(e).__name__, round(time.monotonic() - t, 2))
     return Cmd(args, p.returncode, p.stdout, p.stderr.decode("utf-8", "replace")[-300:],  # 원인은 보통 끝줄에 있음
                round(time.monotonic() - t, 2))
+
+
+def _run_windows(args: list[str], timeout: float, cwd: Path | None) -> subprocess.CompletedProcess:
+    """Windows: 시간 초과 시 자식만이 아니라 손자(adb 서버, collector)까지 종료한다.
+    adb 서버가 출력 파이프를 물고 있으면 communicate가 끝나지 않으므로 stdout은 임시 파일로 받는다."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(args, stdout=out, stderr=err, stdin=subprocess.DEVNULL, cwd=cwd, shell=False,
+                                **osplat.new_group())
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            out.seek(0)
+            raise subprocess.TimeoutExpired(args, timeout, output=out.read()) from None
+        finally:
+            osplat.kill_tree(proc)  # 시간 초과·Ctrl+C. 이미 끝났으면 아무 일도 하지 않는다
+            proc.wait()
+        out.seek(0)
+        err.seek(0)
+        return subprocess.CompletedProcess(args, proc.returncode, out.read(), err.read())
 
 
 # ---------------------------------------------------------------- versions

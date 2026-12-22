@@ -23,7 +23,7 @@ from jinja2 import Environment, PackageLoader
 from . import analyze, console
 from . import case as casemod
 from . import compare as comparemod
-from . import engines
+from . import engines, osplat
 from . import trust as trustmod
 from .models import STATUSES, Normalized
 from .scan import CONSENT_TEXT
@@ -83,7 +83,8 @@ class ScanJob:
 
     def _pump(self):
         p = self.proc
-        timer = threading.Timer(SCAN_TIMEOUT, p.kill)
+        # Windows는 부모만 끝내면 AndroidQF·adb가 남는다
+        timer = threading.Timer(SCAN_TIMEOUT, (lambda: osplat.kill_tree(p)) if osplat.IS_WINDOWS else p.kill)
         timer.start()
         told = False
         for ln in p.stdout:

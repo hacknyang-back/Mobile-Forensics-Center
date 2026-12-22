@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import errno
 import json
+import os
 import re
 import shutil
 import sys
@@ -15,15 +16,16 @@ from pathlib import Path
 
 from . import analyze
 from . import case as casemod
-from . import enginelock, engines
-from .androidqf import build_args, run_androidqf
+from . import enginelock, engines, osplat
+from . import androidqf as aqf
 
+CASES_LABEL = r"%LOCALAPPDATA%\HackNyang\MFC\cases" if osplat.IS_WINDOWS else "~/HackNyangLab/cases/"
 CONSENT_TEXT = (
     "HackNyang MFC 검사 동의\n"
     "- 목적: 이 기기의 보안 설정·권한·침해 흔적 점검\n"
     "- 수집: ADB 조회 결과, AndroidQF 수집 자료(백업·APK 사본 제외), MVT 분석 결과\n"
     "- 기기 영향: AndroidQF collector가 기기 임시 디렉터리에서 일시 실행됨\n"
-    "- 저장: 이 PC의 ~/HackNyangLab/cases/ (외부 전송 없음)\n"
+    f"- 저장: 이 PC의 {CASES_LABEL} (외부 전송 없음)\n"
     "- 데이터 소유자 본인 또는 소유자의 명시적 동의가 있어야 함(MVT License 1.1)\n"
 )
 FIXTURE_ADB_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,80}\.txt$")
@@ -198,7 +200,7 @@ def _run_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) -> Non
         if not acq_ok:
             return
 
-    if r.stages.get("androidqf", {}).get("status") == "ok":
+    if r.stages.get("androidqf", {}).get("status") in ("ok", "warning"):
         r.say("[무결성] 수집물 SHA-256 기록")
         acq = stage_integrity(r)
     else:
@@ -257,16 +259,10 @@ def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) 
         r.stage("androidqf", "failed", reason="androidqf missing")
         return False
     r.say("[AndroidQF — MVT 프로젝트 수집 도구] 데이터 수집 중 (수 분 소요)")
-    acq_dir = casemod.safe_join(r.case, "acquisition")
-    args = build_args(paths["androidqf"], acq_dir, **({"connect": opts.connect} if opts.connect
-                                                       else {"serial": serial}))
-    res = run_androidqf(args, cwd=r.case, log_path=casemod.safe_join(r.case, "androidqf-console.log"),
-                        timeout_s=opts.androidqf_timeout)
-    r.log_cmd("androidqf", engines.Cmd(args, res.returncode, b"", res.reason, res.duration_s,
-                                       res.reason == "timeout"))
-    r.stage("androidqf", "ok" if res.ok else "failed", reason=res.reason, answered=res.answered,
-            duration_s=res.duration_s)
-    r.say(f"[AndroidQF] {'완료' if res.ok else '실패: ' + res.reason}")
+    res, status, extra = stage_androidqf(r, paths, opts, serial)
+    r.stage("androidqf", status, reason=res.reason, answered=res.answered, duration_s=res.duration_s, **extra)
+    r.say(f"[AndroidQF] { {'ok': '완료', 'warning': '일부 모듈 미완료: '}.get(status, '실패: ')}"
+          + ("" if status == "ok" else res.reason))
 
     # 5. AndroidQF 후 ADB 재시작 + collector 잔존 확인
     r.log_cmd("adb", engines.adb_kill_server(exe))
@@ -279,11 +275,55 @@ def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) 
         lines = p.read_text("utf-8", "replace").splitlines()
         entries = sum(1 for ln in lines[1:] if ln.split() and ln.split()[-1] not in (".", ".."))
     r.stage("collector_residue", after["status"], entries=entries)
-    return res.ok
+    if osplat.IS_WINDOWS:  # MFC 전용 포트의 서버라 남기지 않는다(다른 프로그램의 adb에는 영향 없음)
+        r.log_cmd("adb", engines.adb_kill_server(exe))
+    return status != "failed"
+
+
+def stage_androidqf(r: Run, paths: dict[str, Path], opts: argparse.Namespace,
+                    serial: str) -> tuple[aqf.AqfResult, str, dict]:
+    """버전에 맞는 방식으로 수집. 반환: (결과, 단계 상태, 추가 기록). 수집본은 항상 <case>/acquisition/ 바로 아래."""
+    exe, acq_dir = paths["androidqf"], casemod.safe_join(r.case, "acquisition")
+    log = casemod.safe_join(r.case, "androidqf-console.log")
+    target = {"connect": opts.connect} if opts.connect else {"serial": serial}
+    if not aqf.supports_unattended(engines.versions(paths)["androidqf"]):
+        if osplat.IS_WINDOWS:
+            return aqf.AqfResult(False, None, "AndroidQF 1.8.4+ required on Windows"), "failed", {}
+        args = aqf.build_args(exe, acq_dir, **target)
+        res = aqf.run_androidqf(args, cwd=r.case, log_path=log, timeout_s=opts.androidqf_timeout)
+        log_aqf(r, args, res)
+        return res, "ok" if res.ok else "failed", {}
+
+    # 1.8.4+: zip 하나로 저장된다 → 원본 zip은 따로 보존하고 풀어서 기존 무결성·분석 단계에 넘긴다
+    archive = casemod.safe_join(r.case, "acquisition-archive")
+    archive.mkdir(mode=0o700)
+    args = aqf.build_args(exe, archive, **target) + aqf.UNATTENDED
+    if osplat.IS_WINDOWS:  # AndroidQF는 PATH의 adb.exe를 먼저 쓴다 → MFC와 같은 adb로 고정
+        os.environ["PATH"] = str(paths["adb"].parent) + os.pathsep + os.environ.get("PATH", "")
+    res = aqf.run_unattended(args, r.case, log, opts.androidqf_timeout,
+                             lambda s: r.say(f"[AndroidQF] 수집 중 — {s // 60}분 {s % 60:02d}초 경과"))
+    log_aqf(r, args, res)
+    if not res.ok and not res.reason.startswith("exit code"):
+        return res, "failed", {}
+    problem, renamed = aqf.unpack(archive, acq_dir)
+    if problem:
+        res.ok, res.reason = False, f"{res.reason}; {problem}"
+        return res, "failed", {}
+    casemod.write_manifest(archive, casemod.safe_join(r.case, "integrity", "archive.sha256"))
+    failed = aqf.incomplete_modules(acq_dir)
+    if not res.ok and not failed:
+        failed.append(res.reason)
+    if renamed:  # Windows가 못 쓰는 이름. hashes.csv 대조에서도 빠지므로 숨기지 않는다
+        failed.append(f"이름을 바꿔 저장한 파일 {renamed}개")
+    return res, "warning" if failed else "ok", {"archive": True, "failed": failed}
+
+
+def log_aqf(r: Run, args: list[str], res: aqf.AqfResult) -> None:
+    r.log_cmd("androidqf", engines.Cmd(args, res.returncode, b"", res.reason, res.duration_s, res.reason == "timeout"))
 
 
 def missing_of(paths: dict[str, Path]) -> list[str]:
-    return [k for k, p in paths.items() if not (p.is_file() and p.stat().st_mode & 0o111)]
+    return [k for k, p in paths.items() if not osplat.is_runnable(p)]
 
 
 def finish(r: Run, started: str, opts: argparse.Namespace) -> int:
@@ -317,6 +357,13 @@ def finish(r: Run, started: str, opts: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if not osplat.supported_python():
+        print("Windows에서는 Python 3.12.4 이상이 필요합니다(케이스 폴더 접근 권한).", file=sys.stderr)
+        return 2
+    if osplat.IS_WINDOWS:  # 파일·파이프로 내보내면 cp949라 일부 글자에서 멈춘다
+        for f in (sys.stdout, sys.stderr):
+            if hasattr(f, "reconfigure") and not f.isatty():
+                f.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(prog="hacknyang")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("scan", help="ADB → AndroidQF → MVT 순차 검사")
@@ -326,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--consent", action="store_true", help="데이터 소유자 동의를 명시(동의 질문 생략, 기록됨)")
     s.add_argument("--dry-run", action="store_true", help="기기 없이 합성 픽스처로 흐름 실행")
     s.add_argument("--fixture", help="--dry-run 픽스처 디렉터리(adb/, acquisition/)")
-    s.add_argument("--cases-root", help="케이스 루트(기본 ~/HackNyangLab/cases)")
+    s.add_argument("--cases-root", help=f"케이스 루트(기본 {CASES_LABEL.replace('%', '%%')})")
     s.add_argument("--androidqf-timeout", type=float, default=3600)
     s.add_argument("--mvt-timeout", type=float, default=1800)
     s.add_argument("--quiet", action="store_true")

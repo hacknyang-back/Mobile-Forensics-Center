@@ -1,4 +1,6 @@
-"""AndroidQF 1.8.3 무인 실행 래퍼 (docs/phase1/issues.md ISSUE-01 결정).
+"""AndroidQF 무인 실행. 1.8.3은 pty 래퍼, 1.8.4 이상은 무인 플래그(파일 아래쪽).
+
+1.8.3 래퍼 (docs/phase1/issues.md ISSUE-01 결정).
 
 1.8.3 공식 배포본에는 -non-interactive 계열 플래그가 없고 promptui Select로 질문한다.
 가상 터미널(pty)에서 실행하고, 화면의 질문 라벨을 보고 정해진 답만 넣는다.
@@ -11,15 +13,17 @@ promptui v0.9.0 select.go(Label "? {{.}}: ", Selected "✔ {{.}}") / keycodes.go
 
 from __future__ import annotations
 
+import json
 import os
-import pty
 import re
-import select
-import signal
 import subprocess
 import time
+import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from . import osplat
 
 KEY_NEXT = b"\x0e"  # readline.CharNext (Ctrl-N)
 KEY_ENTER = b"\r"  # readline.CharEnter
@@ -62,6 +66,10 @@ def build_args(exe: Path, output_dir: Path, *, serial: str | None = None, connec
 
 def run_androidqf(args: list[str], cwd: Path, log_path: Path, timeout_s: float = 3600,
                   answer_timeout_s: float = 15) -> AqfResult:
+    import pty  # POSIX 전용: Windows에서는 이 모듈을 import만 하고 이 함수는 부르지 않는다
+    import select
+    import signal
+
     master, slave = pty.openpty()
     start = time.monotonic()
     proc = subprocess.Popen(args, cwd=cwd, stdin=slave, stdout=slave, stderr=slave,
@@ -147,3 +155,100 @@ def run_androidqf(args: list[str], cwd: Path, log_path: Path, timeout_s: float =
             reason = "no completion marker"
     return AqfResult(ok=reason == "completed", returncode=rc, reason=reason,
                      answered=answered, duration_s=round(time.monotonic() - start, 1))
+
+
+# ---------------------------------------------------------------- 1.8.4 이상: 무인 플래그 (Linux·Windows 공통)
+
+# 근거: androidqf v1.8.4-rc.1 main.go(플래그), acquisition/acquisition.go(zip 최상위에 acquisition.json).
+UNATTENDED = ["-non-interactive", "-backup", "none", "-download", "none", "-intrusion-logs", "no",
+              "-hash-files", "no", "-browser-history", "no", "-magisk-modules", "no"]
+MAX_UNPACK_BYTES = 16 * 1024**3
+MAX_UNPACK_FILES = 200_000
+STOP_GRACE_S = 30.0  # 중단 신호 뒤 collector를 정리할 시간
+TICK_S = 30.0
+
+
+def supports_unattended(version: str | None) -> bool:
+    m = re.match(r"v?(\d+)\.(\d+)\.(\d+)", version or "")
+    return bool(m) and tuple(map(int, m.groups())) >= (1, 8, 4)
+
+
+def run_unattended(args: list[str], cwd: Path, log_path: Path, timeout_s: float = 3600, on_tick=None) -> AqfResult:
+    """질문 없는 실행. ok는 종료 코드 0일 때만. 일부 모듈만 실패해도 1.8.4는 1로 끝나므로 호출자가 수집본을 보고 정한다."""
+    start = time.monotonic()
+    fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as log:
+        try:
+            proc = subprocess.Popen(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                    **osplat.new_group())
+        except OSError as e:
+            return AqfResult(False, None, f"cannot start: {type(e).__name__}")
+        reason, tick = "completed", start + TICK_S
+        try:
+            while proc.poll() is None:
+                now = time.monotonic()
+                if now - start > timeout_s:
+                    reason = "timeout"
+                    break
+                if on_tick and now >= tick:
+                    on_tick(int(now - start))
+                    tick = now + TICK_S
+                time.sleep(0.2)
+        finally:  # 시간 초과·Ctrl+C: 먼저 정상 종료를 요청하고, 안 끝나면 트리째 종료
+            if proc.poll() is None:
+                osplat.interrupt(proc)
+                try:
+                    proc.wait(STOP_GRACE_S)
+                except subprocess.TimeoutExpired:
+                    osplat.kill_tree(proc)
+                    proc.wait()
+    rc = proc.returncode
+    if reason == "completed" and rc != 0:
+        reason = f"exit code {rc}"
+    return AqfResult(reason == "completed", rc, reason, duration_s=round(time.monotonic() - start, 1))
+
+
+def unpack(archive_dir: Path, dest: Path) -> tuple[str | None, int]:
+    """archive_dir의 zip 하나를 dest(빈 폴더)에 푼다. 반환: (실패 사유 또는 None, 이름을 바꾼 파일 수).
+    경로 탈출·크기 초과는 거부한다. zip은 원본 증거로 그대로 둔다."""
+    zips = sorted(archive_dir.glob("*.zip"))
+    if len(zips) != 1:
+        return f"expected 1 zip, found {len(zips)}", 0
+    root, renamed, total, used = dest.resolve(), 0, 0, set()
+    try:
+        with zipfile.ZipFile(zips[0]) as zf:
+            infos = [i for i in zf.infolist() if not i.is_dir()]
+            if len(infos) > MAX_UNPACK_FILES or sum(i.file_size for i in infos) > MAX_UNPACK_BYTES:
+                return "zip too large", 0
+            for info in infos:
+                parts = info.orig_filename.split("/")  # filename은 Windows에서 '\\'가 '/'로 바뀐 값
+                if any(p in ("", ".", "..") for p in parts):
+                    return "unsafe path in zip", renamed
+                rel = "/".join(osplat.safe_name(p) for p in parts)
+                n, base = 1, rel
+                while rel.lower() in used and osplat.IS_WINDOWS:  # 대소문자만 다른 이름
+                    rel, n = f"{base}~{n}", n + 1
+                used.add(rel.lower())
+                renamed += rel != info.orig_filename
+                target = (root / rel).resolve()
+                if not target.is_relative_to(root):
+                    return "unsafe path in zip", renamed
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info) as src, open(target, "xb") as dst:
+                    while chunk := src.read(1 << 20):
+                        total += len(chunk)
+                        if total > MAX_UNPACK_BYTES:
+                            return "zip too large", renamed
+                        dst.write(chunk)
+    except (zipfile.BadZipFile, EOFError, zlib.error, RuntimeError, NotImplementedError, FileExistsError) as e:
+        return f"unreadable zip: {type(e).__name__}", renamed
+    return (None if (dest / "acquisition.json").is_file() else "no acquisition.json in zip"), renamed
+
+
+def incomplete_modules(acq: Path) -> list[str]:
+    """acquisition.json(1.8.4)의 module_results에서 끝나지 않은 모듈 이름."""
+    try:
+        rows = json.loads((acq / "acquisition.json").read_text("utf-8")).get("module_results") or []
+        return [str(m["name"])[:40] for m in rows if m.get("status") not in ("completed", "skipped")]
+    except (OSError, ValueError, AttributeError, TypeError, KeyError):
+        return []

@@ -119,6 +119,7 @@ flowchart TD
 | `src/hacknyang/case.py` | 케이스 ID·경로 검증, 권한, SHA-256 매니페스트 |
 | `src/hacknyang/analyze.py` · `rules/analysis.yaml` | MVT 경고·설정 → 상태·판정·할 일 |
 | `src/hacknyang/web.py` · `console.py` · `templates/` | 127.0.0.1 콘솔, 보고서 |
+| `src/hacknyang/osplat.py` | Linux·Windows 차이(경로, adb 포트, 프로세스 정리) |
 | `src/hacknyang/enginelock.py` · `engines.lock` | 엔진 검증·버전 확인·회귀 시험 |
 | `src/hacknyang/trust.py` · `docs/security/trust.yaml` · `evidence/` | 보안 검사 10종 재실행과 Trust Center 근거 |
 | `scripts/release.py` | wheel·sdist, CycloneDX SBOM, SHA256SUMS |
@@ -200,11 +201,12 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 
 ## 알려진 제한
 
+- **Windows판은 이식 중**: 가짜 엔진 자동 시험까지만 확인했고 실제 기기 검사는 하지 않았습니다([이식 상태](docs/windows/PORTING.md)).
 - **실기기 미검증**: 공기계 USB 전체 흐름, TC-DET 실기기, 오프라인 실행(TC-SEC-23), 검사 중 케이블 분리(TC-SEC-24)는 테스트 기기 확보 후 진행합니다([PROJECT_STATUS.md](PROJECT_STATUS.md#3-보류--실기기-미션-ad)).
 - **탐지 범위**: IOC 기반 탐지라 알려지지 않은 위협은 찾지 못할 수 있습니다. 루트 권한이 필요한 영역, 앱 내부 데이터, 지워진 흔적은 보지 않습니다.
 - **외부 검증 없음**: 제3자 인증·침투 테스트·표준 기관 심사를 받지 않았습니다. 표준 매핑은 자체 해석입니다.
 - **엔진 출처**: Platform-Tools는 Google이 공식 체크섬을 배포하지 않아 최초 해시만 고정했습니다. GitHub 배포물의 체크섬은 배포처와 같은 출처라 독립적이지 않습니다.
-- **환경 고정**: 엔진·케이스 경로가 `~/HackNyangLab/` 아래로 고정되어 있고, 콘솔은 한국어만 지원합니다.
+- **환경 고정**: 엔진·케이스 경로가 `~/HackNyangLab/`(Windows는 `%LOCALAPPDATA%\HackNyang\MFC\`) 아래로 고정되어 있고, 콘솔은 한국어만 지원합니다.
 - **같은 PC의 다른 사용자**: 콘솔 토큰 쿠키는 포트를 구분하지 않습니다(같은 PC의 다른 localhost 서비스). 실행할 때마다 토큰을 새로 만듭니다.
 
 <div align="center">

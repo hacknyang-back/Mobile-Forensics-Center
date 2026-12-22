@@ -21,10 +21,11 @@ import zipfile
 import yaml
 
 from . import case as casemod
-from . import engines, testioc
+from . import engines, osplat, testioc
 
-LOCK_PATH = Path(__file__).resolve().parents[2] / "engines.lock"  # shortcut: 저장소 루트 직접 참조, 패키지 배포 시 package data로
-IOC_DIR = Path.home() / ".local" / "share" / "mvt" / "indicators"
+# 실행 파일과 wheel이 OS마다 달라 lock도 따로 둔다. 한쪽 검증 결과를 다른 쪽에 쓰지 않는다
+LOCK_PATH = Path(__file__).resolve().parents[2] / ("engines.windows.lock" if osplat.IS_WINDOWS else "engines.lock")  # shortcut: 저장소 루트 직접 참조, 패키지 배포 시 package data로
+IOC_DIR = osplat.mvt_indicators_dir()
 IOC_STALE_DAYS = 30
 LOCKED = ("adb", "androidqf", "mvt")
 VERSION_KEY = {"adb": "adb", "androidqf": "androidqf", "mvt": "mvt"}
@@ -64,11 +65,10 @@ def mvt_env(mvt_exe: Path) -> dict:
     """MVT uv 도구 환경의 패키지별 버전·RECORD 해시와, RECORD에 적힌 모든 파일의 해시 대조 결과.
     sha256은 '이름==버전 RECORD해시' 줄을 정렬해 묶은 값(환경 전체 지문), 파일이 하나라도 다르면 files_bad에 패키지 이름.
     shortcut: 설치 후 생긴 __pycache__/*.pyc는 RECORD에 없어 대조하지 않음, 필요하면 pyc 삭제 후 검사로 강화."""
-    env = mvt_exe.resolve().parents[1]
-    sites = sorted(env.glob("lib/python3*/site-packages"))
-    if not sites:
+    found = osplat.mvt_site_packages(mvt_exe)
+    if not found:
         return {"sha256": None, "packages": {}, "files_bad": ["site-packages 없음"]}
-    site, pkgs, bad = sites[0], {}, []
+    (env, site), pkgs, bad = found, {}, []
     for di in sorted(site.glob("*.dist-info")):
         rec = di / "RECORD"
         meta = dict(ln.split(": ", 1) for ln in (di / "METADATA").read_text("utf-8", "replace").splitlines()[:40]
@@ -81,8 +81,8 @@ def mvt_env(mvt_exe: Path) -> dict:
         if any(f"sha256={_b64sha256((site / p).resolve())}" != h for p, h in entries.items()):
             bad.append(name)
         pkgs[name] = {"version": meta.get("Version"), "record_sha256": sha256(rec)}
-    py = env / "bin" / "python3"
-    pkgs["_interpreter"] = {"version": (env / "pyvenv.cfg").read_text().split("version_info = ")[-1].split()[0]
+    py = osplat.venv_python(env)
+    pkgs["_interpreter"] = {"version": (env / "pyvenv.cfg").read_text("utf-8").split("version_info = ")[-1].split()[0]
                             if (env / "pyvenv.cfg").is_file() else None, "record_sha256": sha256(py.resolve())}
     agg = "".join(f"{n}=={p['version']} {p['record_sha256']}\n" for n, p in sorted(pkgs.items()))
     return {"sha256": hashlib.sha256(agg.encode()).hexdigest(), "packages": pkgs, "files_bad": bad}
@@ -260,11 +260,11 @@ MAX_WHEEL = 64 * 1024 * 1024
 def wheel_provenance(mvt_exe: Path, fetch=_fetch) -> tuple[list[str], dict[str, dict]]:
     """설치된 각 패키지의 원본 wheel을 PyPI에서 받아 (1) PyPI가 공개한 SHA-256과 같은지, (2) wheel 안 RECORD의
     모든 파일 해시가 설치본 RECORD와 같은지 확인한다. 반환: (문제 목록, {패키지: {wheel, wheel_sha256}})."""
-    site = sorted(mvt_exe.resolve().parents[1].glob("lib/python3*/site-packages"))[0]
+    _, site = osplat.mvt_site_packages(mvt_exe)
     problems, out = [], {}
     for di in sorted(site.glob("*.dist-info")):
         name, ver = di.name[:-len(".dist-info")].rsplit("-", 1)
-        tags = {ln[5:].strip() for ln in (di / "WHEEL").read_text().splitlines() if ln.startswith("Tag: ")}
+        tags = {ln[5:].strip() for ln in (di / "WHEEL").read_text("utf-8").splitlines() if ln.startswith("Tag: ")}
         try:
             files = json.loads(fetch(f"https://pypi.org/pypi/{name}/{ver}/json"))["urls"]
         except Exception:
@@ -314,7 +314,7 @@ def regression(golden: Path, root: Path, positive: str) -> tuple[bool, list[str]
     s = json.loads((case / "summary.json").read_text("utf-8"))
     s["case_id"], s["mode"] = new_id, "engine-verify"
     s["note"] = f"engines verify 회귀 시험(골든 {golden.name} 복사본)"
-    (case / "summary.json").write_text(json.dumps(s, ensure_ascii=False, indent=1))
+    (case / "summary.json").write_text(json.dumps(s, ensure_ascii=False, indent=1), "utf-8")
     acq, manifest = case / "acquisition", case / "integrity" / "acquisition.sha256"
     ok = not casemod.verify_manifest(acq, manifest)
     checks.append(f"골든 수집물 무결성(실행 전): {'일치' if ok else '불일치'}")
@@ -329,7 +329,7 @@ def regression(golden: Path, root: Path, positive: str) -> tuple[bool, list[str]
     alerts = engines.mvt_alerts(case / "mvt") if cmd.ok else None
     checks.append(f"MVT 실행: {'완료' if alerts is not None else '실패'}")
     ok &= alerts is not None
-    raw = json.loads((case / "mvt" / "alerts.json").read_text()) if (case / "mvt" / "alerts.json").is_file() else []
+    raw = json.loads((case / "mvt" / "alerts.json").read_text("utf-8")) if (case / "mvt" / "alerts.json").is_file() else []
     files = [str((a.get("matched_indicator") or {}).get("stix2_file_name", "")) for a in raw if isinstance(a, dict)]
     p_hit = sum(f.endswith("positive.stix2") for f in files)
     n_hit = sum(f.endswith("negative.stix2") for f in files)
