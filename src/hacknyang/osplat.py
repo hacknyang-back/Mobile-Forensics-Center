@@ -136,9 +136,11 @@ def exe_name(name: str) -> str:
 def mvt_indicators_dir() -> Path:
     """MVT가 지표를 두는 곳(mvt/common/indicators.py: MVT_DATA_FOLDER 또는 appdirs.user_data_dir('mvt'))."""
     env = os.environ.get("MVT_DATA_FOLDER")
+    if env:
+        return Path(env) / "indicators"
     if IS_WINDOWS:
-        return (Path(env) if env else _local_appdata() / "mvt" / "mvt") / "indicators"
-    return Path.home() / ".local" / "share" / "mvt" / "indicators"
+        return _local_appdata() / "mvt" / "mvt" / "indicators"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "mvt" / "indicators"
 
 
 def is_runnable(p: Path) -> bool:

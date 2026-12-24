@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 import pytest
-from fakes import fake_exe
+from fakes import WINDOWS, fake_exe
 from test_analyze import OK_STAGES, by_id, make_case
 
 import hacknyang
@@ -20,6 +20,8 @@ def system(request, monkeypatch):
 
 
 def _scan(tmp_path, monkeypatch, scenario):
+    if osplat.IS_WINDOWS and not WINDOWS:
+        pytest.skip("Windows 방식의 실행은 Linux에서 할 수 없다")
     monkeypatch.setenv("HACKNYANG_MVT", fake_exe("mvt"))
     monkeypatch.setenv("FAKE_MVT_SCENARIO", scenario)
     root = tmp_path / "cases"
@@ -72,3 +74,15 @@ def test_verdict_code_does_not_depend_on_the_system():
     """v0.2.0에서는 고친 판정이 Windows에서만 켜져 Linux판에 거짓 안심이 남았다. 다시 갈라지지 않게 막는다."""
     src = Path(hacknyang.__file__).parent
     assert "IS_WINDOWS" not in (src / "analyze.py").read_text("utf-8")
+
+
+def test_indicators_are_counted_where_mvt_reads_them(tmp_path, monkeypatch):
+    """MVT가 읽는 폴더와 다른 폴더를 세면, MVT가 빈 목록으로 검사해도 '일치한 항목 없음'이라고 말하게 된다."""
+    monkeypatch.setenv("MVT_DATA_FOLDER", str(tmp_path / "moved"))
+    assert osplat.mvt_indicators_dir() == tmp_path / "moved" / "indicators"
+    if not osplat.IS_WINDOWS:  # MVT가 쓰는 appdirs는 Linux에서 XDG_DATA_HOME을 따른다
+        monkeypatch.delenv("MVT_DATA_FOLDER")
+        monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+        assert osplat.mvt_indicators_dir() == tmp_path / "xdg" / "mvt" / "indicators"
+        monkeypatch.delenv("XDG_DATA_HOME")
+        assert osplat.mvt_indicators_dir() == Path.home() / ".local" / "share" / "mvt" / "indicators"
