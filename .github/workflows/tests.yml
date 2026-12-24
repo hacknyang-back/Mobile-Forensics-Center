@@ -49,6 +49,23 @@ jobs:
       - run: uv sync --frozen
       - run: uv run --frozen python scripts/compare_synthetic.py --install .mvt-venv
 
+  gitleaks:
+    # 비밀번호, 토큰, 키가 Git 이력과 작업 폴더에 들어갔는지 본다. 값은 가리고(--redact) 받은 파일은 SHA-256을 확인한다
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks 8.30.1 받기 (docs/security/gitleaks-install.md)
+        run: |
+          curl -sSfL -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+      - run: /tmp/gitleaks git --redact --no-banner .
+      - run: /tmp/gitleaks dir --redact --no-banner .
+
   windows-installer:
     # 설치 파일을 만들고, 깨끗한 Windows에서 설치 → 켜기 → 업데이트 → 제거까지 해 본다
     runs-on: windows-latest

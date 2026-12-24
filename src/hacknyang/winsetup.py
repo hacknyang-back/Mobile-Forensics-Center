@@ -56,7 +56,7 @@ def _state(key: str, got: dict, src: dict, verified: bool) -> str:
             return "changed"
         if verified:
             return "verified"
-        have = {n: p.get("version") for n, p in got["packages"].items() if not n.startswith("_") and n not in ("pip", "setuptools", "wheel")}
+        have = {n: p.get("version") for n, p in (got.get("packages") or {}).items() if not n.startswith("_") and n not in ("pip", "setuptools", "wheel")}
         return "same_version" if have == _pinned(src) else "unverified"
     if not got["sha256"]:
         return "missing"
