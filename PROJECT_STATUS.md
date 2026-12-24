@@ -13,7 +13,7 @@
 | 처음 시작 안내, 예제 검사 | 브라우저에서 화면마다 확인 | VERIFIED (synthetic) |
 | 설치 프로그램 | GitHub의 Windows에서 설치, 실행, 업데이트, 제거, 기록 남기기 | VERIFIED (GitHub Windows, 2026-12-25). 사람이 쓰는 다른 PC에서는 아직 |
 | Windows용 Trust Center | 7가지 중 통과 5. 악성코드 검사는 AndroidQF가 없어 일부만, 비밀 검사는 이 PC에 gitleaks가 없어 GitHub에서 대신 실행. 3가지는 지원하지 않음 | [기록](docs/security/trust.windows.yaml) |
-| 전체 자동 시험 | Windows PC에서 362개 통과, 실패 0 | VERIFIED (synthetic) |
+| 전체 자동 시험 | Windows PC에서 362개 통과, 실패 0. GitHub의 Ubuntu와 Windows에서도 실패 0([자동 시험](https://github.com/hacknyang-back/Mobile-Forensics-Center/actions/workflows/tests.yml)) | VERIFIED (synthetic) |
 | Linux와 결과 비교 | 같은 합성 자료를 진짜 MVT로 분석해 같은 기록과 비교 | VERIFIED (synthetic) |
 | 실제 휴대폰 | 없음 | UNVERIFIED |
 

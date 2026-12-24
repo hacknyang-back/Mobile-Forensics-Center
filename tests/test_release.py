@@ -50,3 +50,29 @@ def test_sha256sums_verifies_with_coreutils(tmp_path):
     (tmp_path / "hacknyang-0.1.0.tar.gz").write_text("변조")
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=tmp_path, capture_output=True,
                           timeout=30).returncode != 0
+
+
+def test_release_files_work_when_made_on_windows(tmp_path):
+    """Windows에서 만들어도 sha256sum -c가 읽을 수 있어야 하고(줄 끝 LF), 설치 파일을 지우지 않고 목록에 넣는다."""
+    for n in ("hacknyang-0.1.0.tar.gz", "HackNyang-MFC-Setup-0.1.0-x64.exe", "other.txt"):
+        (tmp_path / n).write_text(n)
+    release.clean(tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["HackNyang-MFC-Setup-0.1.0-x64.exe", "other.txt"]
+    (tmp_path / "hacknyang-0.2.0.cdx.json").write_text("{}")
+    sums = release.write_sums(tmp_path, release.outputs(tmp_path)).read_bytes()
+    assert b"\r" not in sums
+    assert [ln.split(b"  ")[1] for ln in sums.splitlines()] == [b"HackNyang-MFC-Setup-0.1.0-x64.exe", b"hacknyang-0.2.0.cdx.json"]
+
+
+def test_source_bundle_has_only_committed_files(tmp_path, monkeypatch):
+    """작업 폴더에 있던 개인 파일이 소스 묶음에 들어가지 않는다(커밋된 파일만)."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.autocrlf=false"]
+    (repo / "a.py").write_text("x")
+    for args in (["init", "-q"], ["add", "a.py"], ["commit", "-q", "-m", "x"]):
+        subprocess.run([*git, *args], cwd=repo, check=True, timeout=30)
+    (repo / "private-notes.txt").write_text("개인 메모", "utf-8")
+    monkeypatch.setattr(release, "ROOT", repo)
+    src = release.committed_source(tmp_path / "out")
+    assert [p.name for p in src.iterdir()] == ["a.py"]

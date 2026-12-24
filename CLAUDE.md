@@ -17,4 +17,4 @@
 - 커밋 전 scripts/security_check.sh 실행.
 - 공개 저장소다(github.com/hacknyang-back/Mobile-Forensics-Center). 문서·테스트·스크린샷에 실제 IP·시리얼·ADB 키 지문·토큰·계정·홈 경로를 넣지 않는다. 실제 값은 Git에 없는 CLAUDE.local.md에 있다(`<avd-host>` 등). 테스트용 IP는 192.0.2.x(문서용 대역).
 - docs/security/trust.yaml과 docs/security/evidence/는 `hacknyang trust verify`만 만든다(손으로 고치지 않음, digest 테스트). engines.lock은 `hacknyang engines verify`만 갱신한다.
-- 릴리스: `python3 scripts/release.py` → dist/(wheel·sdist·CycloneDX SBOM·SHA256SUMS). 버전 기록은 CHANGELOG.md, 진행 상황은 PROJECT_STATUS.md.
+- 릴리스: `python3 scripts/release.py` → dist/(소스 묶음·CycloneDX SBOM·SHA256SUMS). 버전 기록은 CHANGELOG.md, 진행 상황은 PROJECT_STATUS.md.

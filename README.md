@@ -136,7 +136,7 @@ flowchart TD
 | `installer/windows/` · `scripts/build_windows.py` | Windows 설치 프로그램 |
 | `src/hacknyang/enginelock.py` · `engines.lock` | 엔진 검증·버전 확인·회귀 시험 |
 | `src/hacknyang/trust.py` · `docs/security/trust.yaml` · `evidence/` | 보안 검사 10종 재실행과 Trust Center 근거 |
-| `scripts/release.py` | wheel·sdist, CycloneDX SBOM, SHA256SUMS |
+| `scripts/release.py` | 소스 묶음, CycloneDX SBOM, SHA256SUMS |
 
 ## 빠른 시작
 
