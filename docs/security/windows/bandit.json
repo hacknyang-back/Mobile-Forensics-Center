@@ -1,6 +1,6 @@
 {
  "errors": [],
- "generated_at": "2026-12-24T16:35:52Z",
+ "generated_at": "2026-12-24T17:12:49Z",
  "metrics": {
   "_totals": {
    "CONFIDENCE.HIGH": 16,
@@ -11,7 +11,7 @@
    "SEVERITY.LOW": 16,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 3721,
+   "loc": 3720,
    "nosec": 0,
    "skipped_tests": 3
   },
@@ -37,7 +37,7 @@
    "SEVERITY.LOW": 0,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 382,
+   "loc": 381,
    "nosec": 0,
    "skipped_tests": 0
   },
@@ -154,7 +154,7 @@
    "SEVERITY.LOW": 2,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 170,
+   "loc": 172,
    "nosec": 0,
    "skipped_tests": 0
   },
@@ -193,7 +193,7 @@
    "SEVERITY.LOW": 6,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 816,
+   "loc": 814,
    "nosec": 0,
    "skipped_tests": 2
   },
@@ -382,7 +382,7 @@
    "test_name": "blacklist"
   },
   {
-   "code": "205         try:\n206             subprocess.run([str(exe), \"/PID\", str(proc.pid), \"/T\", \"/F\"], capture_output=True, timeout=30, check=False)\n207         except (OSError, subprocess.TimeoutExpired):\n",
+   "code": "207         try:\n208             subprocess.run([str(exe), \"/PID\", str(proc.pid), \"/T\", \"/F\"], capture_output=True, timeout=30, check=False)\n209         except (OSError, subprocess.TimeoutExpired):\n",
    "col_offset": 12,
    "end_col_offset": 119,
    "filename": "src\\hacknyang\\osplat.py",
@@ -393,9 +393,9 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 206,
+   "line_number": 208,
    "line_range": [
-    206
+    208
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",

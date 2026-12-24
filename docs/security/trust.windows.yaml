@@ -1,10 +1,10 @@
 # 자동 생성: Windows에서 실행한 hacknyang trust verify. 손으로 고치지 않는다(digest가 checks와 맞지 않으면 테스트 실패).
 # 원본 출력은 만든 PC에만 있고, 가린 증거는 docs/security/windows/에 있다. Linux판 기록은 trust.yaml.
 generator: hacknyang trust verify
-updated: 2026-12-25 01:40
-commit: cd6d100
+updated: 2026-12-25 02:17
+commit: dd82616
 tests:
-  passed: 362
+  passed: 376
   failed: 0
 checks:
 - id: sast
@@ -24,7 +24,7 @@ checks:
   date: '2026-12-25'
   evidence:
   - file: bandit.json
-    sha256: 6e935a5d4b3c98b4a984566236cf616372c5e22cb7df48448288a70517dd2d9a
+    sha256: b2a519e4359362605afaf49432a7b71844a375b75376614fb5178f1204bfc912
   external: null
 - id: sca
   area: 의존성 취약점(SCA)
@@ -150,17 +150,17 @@ checks:
   version: pytest 9.2.0
   ok: true
   status: PASS
-  result: 전체 테스트 362개 통과, 실패 0 (명령 삽입·손상 입력·XSS·경로 이탈·조작된 MVT 결과 포함)
+  result: 전체 테스트 376개 통과, 실패 0 (명령 삽입·손상 입력·XSS·경로 이탈·조작된 MVT 결과 포함)
   data:
-    tests: 370
+    tests: 384
     failures: 0
     errors: 0
     skipped: 8
-    passed: 362
+    passed: 376
   date: '2026-12-25'
   evidence:
   - file: pytest.xml
-    sha256: e5ce8125202b022c3d918549a3baae4fcb5a9c8dc1821a68c95934e8b1666ee3
+    sha256: c912541aa7d3922ac333ff1df6f0d9054d1f1d2558c6f2aa3928b4151c3858ad
   external: null
 - id: access
   area: 접근 통제
@@ -179,11 +179,11 @@ checks:
   date: '2026-12-25'
   evidence:
   - file: pytest-access.xml
-    sha256: 0806e6c6e71215d5ee620cf7189c9a1166b4f1f9f985ca2e6072161b9390e0e8
+    sha256: 6cd32934f4e7249ded9321fa59efd8c34e36b0cc53fa907af05e027e00b681b8
   - file: windows-access.json
-    sha256: a741d9b3a8d6c5c378f472a8616fc38f00b9738576768c2deb3749d0dde876a2
+    sha256: d143b92bbc18c2018307fb6cfd7d6634edaa9ef8f700ef6f88dae543ad57bc74
   external: null
-digest: eb0b9efbc1c3ba9986f8112b8e577029afb7d3713f5aedaf6e8b7e3cb1589b0b
+digest: d4ebdb89a607baff222ea9556801c377bb83a43d7dcc9dd3a0e7b9cf4efe10e3
 detection:
 - id: TC-DET-01
   name: 기준 상태
