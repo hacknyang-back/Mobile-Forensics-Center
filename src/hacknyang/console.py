@@ -21,7 +21,8 @@ from . import winsetup
 TEST_IOC_PREFIX = "hacknyang-test-"
 AUDIT_NAME = "audit.jsonl"
 AUDIT_EVENTS = {"consent": "검사 동의", "scan_start": "검사 시작", "scan_refused": "검사 시작 거부(이미 검사 중)",
-                "report_save": "보고서 저장", "analyze": "분석하기 실행"}
+                "report_save": "보고서 저장", "analyze": "분석하기 실행", "example_start": "예제 검사 만들기",
+                "example_remove": "예제 지우기"}
 CASE_ID_RE = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
 PROPS = {"manufacturer": "ro.product.manufacturer", "model": "ro.product.model",
          "android": "ro.build.version.release", "security_patch": "ro.build.version.security_patch"}
@@ -77,7 +78,7 @@ def _hint(adb_missing: bool = False) -> dict:
 
 # ---------------------------------------------------------------- 검사 기록·개요
 
-MODE_LABEL = {"dry-run": "합성", "engine-verify": "엔진 검증", "tc-det": "탐지 실증"}
+MODE_LABEL = {"dry-run": "합성", "engine-verify": "엔진 검증", "tc-det": "탐지 실증", "example": "예제"}
 
 
 def case_time(case_id: str) -> str:

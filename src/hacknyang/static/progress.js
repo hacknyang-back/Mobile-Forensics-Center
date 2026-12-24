@@ -29,7 +29,8 @@ async function poll() {
     markSteps(s.lines, s.running);
     const state = document.getElementById("state");
     if (s.running) {
-      state.textContent = "검사 중입니다. 기기 연결을 끊지 마세요.";
+      state.textContent = s.lines.some((ln) => ln.startsWith("[엔진] 예제:")) ? "예제 검사를 만드는 중입니다. 휴대폰은 필요 없습니다."
+        : "검사 중입니다. 기기 연결을 끊지 마세요.";
       setTimeout(poll, 2000);
     } else {
       state.textContent = s.exit === 0 ? "검사 완료" : s.exit === 1 ? "검사 완료(일부 실패)" :

@@ -1,0 +1,13 @@
+[
+    {
+        "level": "MEDIUM",
+        "module": "aqf_get_prop",
+        "message": "This phone has not received security updates for more than six months (last update: 2025-06-01).",
+        "event_time": "",
+        "event": {
+            "name": "ro.build.version.security_patch",
+            "value": "2025-06-01"
+        },
+        "matched_indicator": null
+    }
+]

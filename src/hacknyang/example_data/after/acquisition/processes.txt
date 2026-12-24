@@ -1,0 +1,4 @@
+USER           PID  PPID        VSZ    RSS WCHAN            ADDR S NAME
+root             1     0   10000   1000 0                   0 S init
+u0_a100       1000   600   20000   3000 0                   0 S com.example.bank
+u0_a101       1001   600   20000   3000 0                   0 S com.example.notes

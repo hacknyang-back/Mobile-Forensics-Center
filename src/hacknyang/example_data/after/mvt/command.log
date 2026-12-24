@@ -1,0 +1,36 @@
+2026-01-01 00:00:00,000 - mvt.android.cmd_check_androidqf - DEBUG - Extracted 1 indicators for collection with name "HackNyang TEST IOC"
+2026-01-01 00:00:00,000 - mvt.android.cmd_check_androidqf - INFO - Loaded a total of 1 unique indicators
+2026-01-01 00:00:00,000 - mvt.android.cmd_check_androidqf - INFO - Loaded 8 check-androidqf modules from 'mvt@2026.11.30': AQFPackages, AQFProcesses, AQFGetProp, AQFSettings, AQFFiles, AQFLogTimestamps, RootBinaries, Mounts
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_packages - INFO - Running module AQFPackages...
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_packages - INFO - Found 2 packages in packages.json
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_packages - INFO - The AQFPackages module produced no detections!
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_processes - INFO - Running module AQFProcesses...
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_processes - INFO - Identified 3 running processes
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_processes - INFO - The AQFProcesses module produced no detections!
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_getprop - INFO - Running module AQFGetProp...
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_getprop - INFO - Extracted a total of 8 properties
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_getprop - INFO - ro.build.version.sdk: 36
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_getprop - INFO - ro.build.version.security_patch: @RECENT@
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_getprop - INFO - ro.product.cpu.abi: arm64-v8a
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_getprop - INFO - persist.sys.timezone: Asia/Seoul
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_getprop - INFO - The AQFGetProp module produced no detections!
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_settings - INFO - Running module AQFSettings...
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_settings - INFO - Identified 3 settings
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_settings - INFO - The AQFSettings module produced no detections!
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_files - INFO - Running module AQFFiles...
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_files - DEBUG - Identified local phone timezone: Asia/Seoul
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_files - INFO - Found a total of 0 files
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_files - INFO - The AQFFiles module produced no detections!
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_log_timestamps - INFO - Running module AQFLogTimestamps...
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_log_timestamps - INFO - Extracted a total of 0 filesystem timestamps from AndroidQF logs directory.
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.aqf_log_timestamps - INFO - The AQFLogTimestamps module does not support checking for indicators
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.root_binaries - INFO - Running module RootBinaries...
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.root_binaries - INFO - Found 0 root binaries
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.root_binaries - INFO - The RootBinaries module produced no detections!
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.mounts - INFO - Running module Mounts...
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.mounts - INFO - Extracted a total of 0 mount entries
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.mounts - INFO - Parsed 0 mount entries
+2026-01-01 00:00:00,000 - mvt.android.modules.androidqf.mounts - INFO - The Mounts module produced no detections!
+2026-01-01 00:00:00,000 - mvt.android.cmd_check_androidqf - WARNING - Skipping bugreport modules as no bugreport.zip found in AndroidQF data.
+2026-01-01 00:00:00,000 - mvt.android.cmd_check_androidqf - WARNING - Skipping backup modules as no backup.ab found in AndroidQF data.
+2026-01-01 00:00:00,000 - mvt.android.cmd_check_androidqf - INFO - No intrusion_logs folder found in AndroidQF data, skipping intrusion logs analysis.

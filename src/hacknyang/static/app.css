@@ -256,3 +256,21 @@ body > main { max-width: 1080px; margin: 24px auto; padding: 0 20px; }
   :root[data-theme] { color-scheme: light; } .side, .noprint, .skip { display: none; } .shell { display: block; } body { background: #fff; }
   .v-head, header.brand, .pill, .lvl, .count, .notice { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .finding, .kpis, .verdict { break-inside: avoid; }
 }
+
+/* ---- 처음 시작·엔진 준비 (Windows판) ---- */
+.setup { border-top: 1px solid var(--line); padding: 14px 0; margin-top: 14px; } .setup h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.setup p, .setup ol { margin-top: 8px; } .setup ol { padding-left: 20px; } .setup li + li { margin-top: 6px; }
+.notice.demo { margin-bottom: 18px; } .card > p + .row { margin-top: 14px; }
+.gstep { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: center; }
+.gtext h2 { display: flex; align-items: center; gap: 11px; font-size: 17.5px; font-weight: 690; margin-bottom: 10px; }
+.gnum { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; font-size: 14.5px; background: var(--accent-bg); color: var(--accent-ink); flex: none; }
+.gtext ol, .gtext ul { padding-left: 20px; } .gtext li + li { margin-top: 5px; } .gtext > * + p, .gtext > p + ol { margin-top: 10px; } .gtext p { max-width: 78ch; }
+.pic { width: 100%; height: auto; display: block; } .pic text { font: 550 11px var(--sans); fill: var(--ink); } .pic .ttl { font-size: 12.5px; font-weight: 700; } .pic .sub { fill: var(--muted); font-size: 10.5px; }
+.pic .body { fill: var(--navy); } .pic .scr { fill: var(--surface); } .pic .row { fill: var(--raised); stroke: var(--line); } .pic .row.hot { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 2; }
+.pic .row.done { fill: var(--ok-bg); stroke: var(--ok-fill); } .pic .tick { fill: none; stroke: var(--ok-fill); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.pic .sw.on { fill: var(--accent); } .pic .sw.off { fill: var(--idle-fill); } .pic .knob { fill: #fff; } .pic .cable { fill: none; stroke: var(--idle-fill); stroke-width: 4; stroke-linecap: round; }
+.pic .box { fill: var(--surface); stroke: var(--line-2); stroke-width: 1.5; } .pic .go { fill: var(--accent); } .pic .go-t { fill: #fff; font-weight: 700; }
+.pic .dot { fill: var(--surface); stroke: var(--line-2); stroke-width: 2; } .pic .dot.done { fill: var(--ok-fill); stroke: var(--ok-fill); } .pic .dot.now { fill: var(--accent); stroke: var(--accent); }
+.faces { display: flex; flex-direction: column; gap: 10px; background: var(--navy); border-radius: var(--r); padding: 16px 18px; } .faces > div { display: flex; align-items: center; gap: 14px; color: var(--eye); font-weight: 700; font-size: 14px; }
+.faces .visor { width: 62px; margin: 0; flex: none; }
+@media (max-width: 760px) { .gstep { grid-template-columns: minmax(0, 1fr); } .gpic { max-width: 280px; } }

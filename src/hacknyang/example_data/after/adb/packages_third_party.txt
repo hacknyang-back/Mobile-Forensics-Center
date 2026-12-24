@@ -1,0 +1,2 @@
+package:com.example.bank  installer=com.android.vending
+package:com.example.notes  installer=com.android.vending

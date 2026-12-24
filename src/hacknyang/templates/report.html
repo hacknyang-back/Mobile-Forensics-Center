@@ -26,8 +26,8 @@
     <tr><th>케이스 ID</th><td>{{ n.case_id }}</td></tr>
     <tr><th>보고서 생성</th><td>{{ n.generated }}</td></tr>
     <tr><th>목적</th><td>기기의 보안 설정·권한·침해 흔적 점검</td></tr>
-    <tr><th>동의 기록</th><td>케이스 디렉터리의 consent.json</td></tr>
-    <tr><th>검사 상태</th><td>{{ OVERALL.get(n.overall, n.overall) }}{% if n.mode == "dry-run" %} — 합성 픽스처 결과(실제 기기 검사 아님){% endif %}</td></tr>
+    <tr><th>동의 기록</th><td>{{ "예제라서 없음(실제 휴대폰을 검사하지 않음)" if n.mode == "example" else "케이스 디렉터리의 consent.json" }}</td></tr>
+    <tr><th>검사 상태</th><td>{{ OVERALL.get(n.overall, n.overall) }}{% if n.mode == "dry-run" %} — 합성 픽스처 결과(실제 기기 검사 아님){% elif n.mode == "example" %} — 예제 자료 결과(실제 휴대폰 검사 아님){% endif %}</td></tr>
   </tbody></table>
 </section>
 <section class="card">

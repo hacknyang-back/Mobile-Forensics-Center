@@ -1,0 +1,6 @@
+Package [com.example.flashlight]
+  runtime permissions:
+      android.permission.READ_SMS: granted=true
+      android.permission.RECEIVE_SMS: granted=true
+      android.permission.RECORD_AUDIO: granted=true
+      android.permission.ACCESS_FINE_LOCATION: granted=true

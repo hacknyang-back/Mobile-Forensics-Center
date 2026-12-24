@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% import "_ui.html" as U %}
+{% import "_findings.html" as F %}
+
+{# 그림은 외부 파일 없이 인라인 SVG. 글자는 옆의 설명에 모두 있어 그림은 장식으로 처리한다(aria-hidden). #}
+{% macro phone(title, rows, hot) %}
+<svg class="pic" viewBox="0 0 260 200" aria-hidden="true">
+  <rect class="body" x="45" y="4" width="170" height="192" rx="18"/><rect class="scr" x="53" y="14" width="154" height="172" rx="10"/>
+  <text class="ttl" x="65" y="38">{{ title }}</text>
+  {% for text, sw in rows %}{% set y = 50 + loop.index0 * 33 %}
+  <rect class="{{ 'row hot' if loop.index0 in hot else 'row' }}" x="60" y="{{ y }}" width="140" height="28" rx="6"/>
+  <text x="68" y="{{ y + 18 }}">{{ text }}</text>
+  {% if sw %}<rect class="sw {{ sw }}" x="174" y="{{ y + 8 }}" width="21" height="12" rx="6"/><circle class="knob" cx="{{ 189 if sw == 'on' else 180 }}" cy="{{ y + 14 }}" r="4.5"/>{% endif %}
+  {% endfor %}
+</svg>
+{% endmacro %}
+{% macro step(n, title) %}
+<section class="card gstep" id="step{{ n }}">
+  <div class="gpic">{{ caller(true) }}</div>
+  <div class="gtext"><h2><span class="gnum">{{ n }}</span>{{ title }}</h2>{{ caller(false) }}</div>
+</section>
+{% endmacro %}
+
+{% block title %}처음 시작 · HackNyang MFC{% endblock %}
+{% block body %}
+{{ U.head("처음 시작", "휴대폰을 연결해서 검사하고, 결과를 읽고, 다시 안전하게 되돌리는 순서입니다.") }}
+<section class="card">
+  <div class="card-head"><h2>휴대폰이 없어도 먼저 볼 수 있어요: 예제 검사</h2></div>
+  <p>가상의 휴대폰을 검사한 것처럼 모든 화면을 보여 줍니다. 수상한 손전등 앱이 깔린 휴대폰(고치기 전)과 앱을 지우고 업데이트한 휴대폰(고친 뒤) 두 건이 만들어집니다. 화면마다 <b>예제</b>라고 표시됩니다.</p>
+  <div class="row">
+    <form class="inline" method="post" action="/example"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ U.icon("radar") }}{{ '예제 검사 다시 만들기' if examples else '예제 검사 만들기' }}</button></form>
+    {% if examples|length >= 2 %}
+    <a class="btn secondary" href="/cases/{{ examples[0] }}">고치기 전 결과</a><a class="btn secondary" href="/cases/{{ examples[1] }}">고친 뒤 결과</a>
+    <a class="btn secondary" href="/cases/compare?a={{ examples[0] }}&amp;b={{ examples[1] }}">{{ U.icon("git-compare") }}둘을 비교</a>
+    {% endif %}
+    {% if examples %}<form class="inline" method="post" action="/example/remove"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="secondary">예제 지우기</button></form>{% endif %}
+  </div>
+</section>
+
+{% call(pic) step(1, "검사 도구 준비하기") %}{% if pic %}
+<svg class="pic" viewBox="0 0 260 200" aria-hidden="true">
+  {% for name, key in [("ADB", "adb"), ("AndroidQF", "androidqf"), ("MVT", "mvt")] %}{% set y = 14 + loop.index0 * 60 %}
+  {% set e = eng.setup.engines|selectattr("key", "equalto", key)|first if eng.setup and eng.setup.engines else none %}
+  <rect class="{{ 'row done' if e and e.usable else 'row' }}" x="30" y="{{ y }}" width="200" height="50" rx="10"/><text class="ttl" x="48" y="{{ y + 22 }}">{{ name }}</text>
+  <text class="sub" x="48" y="{{ y + 39 }}">{{ '준비됨' if e and e.usable else '준비 필요' }}</text>
+  {% if e and e.usable %}<path class="tick" d="M200 {{ y + 25 }} l6 6 l11 -12"/>{% endif %}
+  {% endfor %}
+</svg>{% else %}
+<p>{% if eng.setup and eng.setup.ready %}{{ U.state(true, "준비가 끝났습니다.") }}{% else %}{{ U.state(false, "아직 준비되지 않은 도구가 있습니다.") }}{% endif %}</p>
+<p>MFC는 도구 세 개를 순서대로 실행합니다. 무엇을 어디서 받아 어디에 두는지는 <a href="/engines">엔진</a> 화면에 있습니다. MFC가 대신 내려받지는 않습니다.</p>
+{% endif %}{% endcall %}
+
+{% call(pic) step(2, "휴대폰에서 개발자 옵션 열기") %}{% if pic %}
+{{ phone("소프트웨어 정보", [("One UI 버전", none), ("Android 버전", none), ("빌드번호  ×7", none), ("보안 소프트웨어 버전", none)], [2]) }}{% else %}
+<ol><li>휴대폰에서 <b>설정 &gt; 휴대전화 정보 &gt; 소프트웨어 정보</b>로 갑니다.</li><li><b>빌드번호</b>를 빠르게 일곱 번 누르고, 화면 잠금 번호를 넣습니다.</li><li>설정 맨 아래에 <b>개발자 옵션</b>이 생깁니다.</li></ol>
+<p class="muted">삼성 갤럭시 기준입니다. 다른 휴대폰은 설정에서 '빌드번호'를 검색하세요. 버전에 따라 메뉴 이름이 조금 다를 수 있습니다.</p>
+{% endif %}{% endcall %}
+
+{% call(pic) step(3, "USB 디버깅 켜기") %}{% if pic %}
+{{ phone("개발자 옵션", [("개발자 옵션 사용", "on"), ("USB 디버깅", "on")], [1]) }}{% else %}
+<ol><li><b>설정 &gt; 개발자 옵션</b>에서 <b>USB 디버깅</b>을 켭니다.</li><li>검사할 때만 켜고, 끝나면 7번에서 다시 끕니다.</li></ol>
+<p class="muted">켤 수 없으면 <b>설정 &gt; 보안 및 개인정보 보호</b>에서 '보안 위험 자동 차단'이 켜져 있는지 보세요. 이 기능은 USB로 오는 명령을 막습니다. 잠시 껐다면 검사 뒤에 꼭 다시 켜세요.</p>
+{% endif %}{% endcall %}
+
+{% call(pic) step(4, "케이블로 연결하고 허용 누르기") %}{% if pic %}
+<svg class="pic" viewBox="0 0 260 200" aria-hidden="true">
+  <rect class="body" x="8" y="58" width="92" height="62" rx="7"/><rect class="scr" x="14" y="64" width="80" height="50" rx="3"/><path class="cable" d="M2 126 h104"/>
+  <text class="ttl" x="54" y="94" text-anchor="middle">PC</text><path class="cable" d="M106 122 C128 178 132 178 158 178"/>
+  <rect class="body" x="142" y="8" width="112" height="184" rx="14"/><rect class="scr" x="149" y="17" width="98" height="166" rx="8"/>
+  <rect class="row hot" x="154" y="54" width="88" height="96" rx="8"/><text class="ttl" x="198" y="75" text-anchor="middle">USB 디버깅을</text><text class="ttl" x="198" y="90" text-anchor="middle">허용할까요?</text>
+  <rect class="box" x="162" y="101" width="10" height="10" rx="2"/><text class="sub" x="177" y="110">항상 허용</text>
+  <rect class="go" x="200" y="122" width="36" height="20" rx="5"/><text class="go-t" x="218" y="136" text-anchor="middle">허용</text>
+</svg>{% else %}
+<ol><li>데이터를 보낼 수 있는 USB 케이블로 PC에 연결합니다.</li><li>휴대폰 화면에 <b>USB 디버깅을 허용할까요?</b>가 뜨면 <b>허용</b>을 누릅니다. '이 컴퓨터에서 항상 허용'은 켜지 않습니다.</li><li><a href="/devices">기기</a> 화면에 휴대폰이 나오는지 봅니다.</li></ol>
+<p class="muted">휴대폰이 안 보이면 USB 드라이버가 필요할 수 있습니다. 삼성은 <a href="https://developer.samsung.com/android-usb-driver" rel="noreferrer noopener" target="_blank">삼성 USB 드라이버</a>, 다른 회사는 <a href="https://developer.android.com/studio/run/oem-usb" rel="noreferrer noopener" target="_blank">제조사별 드라이버 목록</a>에서 직접 받아 설치하세요. 드라이버 설치에는 관리자 권한이 필요하고, MFC가 대신 설치하지 않습니다.</p>
+{% endif %}{% endcall %}
+
+{% call(pic) step(5, "동의하고 검사 시작하기") %}{% if pic %}
+<svg class="pic" viewBox="0 0 260 200" aria-hidden="true">
+  {% for t in ["도구 확인", "기기 확인", "설정과 앱 읽기", "자료 모으기", "원본 잠금", "침해 흔적 대조"] %}{% set y = 20 + loop.index0 * 32 %}
+  {% if not loop.last %}<path class="cable" d="M52 {{ y + 9 }} v14"/>{% endif %}<circle class="{{ 'dot done' if loop.index0 < 3 else ('dot now' if loop.index0 == 3 else 'dot') }}" cx="52" cy="{{ y }}" r="9"/><text x="72" y="{{ y + 4 }}">{{ t }}</text>
+  {% endfor %}
+</svg>{% else %}
+<ol><li><a href="/new">새 검사</a>에서 동의 내용을 읽고 표시한 뒤 <b>검사 시작</b>을 누릅니다.</li><li>몇 분 걸립니다. 끝날 때까지 케이블을 뽑지 않습니다.</li></ol>
+<p class="muted">내 휴대폰이 아니면 주인의 허락을 먼저 받아야 합니다. 자료는 이 PC에만 저장되고 밖으로 보내지 않습니다.</p>
+{% endif %}{% endcall %}
+
+{% call(pic) step(6, "결과 읽기") %}{% if pic %}
+<div class="faces">{% for lv, t in [("green", "알려진 위협 없음"), ("orange", "확인할 것 있음"), ("red", "즉시 조치 필요")] %}<div class="v-{{ lv }}">{{ F.visor(lv) }}<span>{{ t }}</span></div>{% endfor %}</div>{% else %}
+<ul><li><b>초록</b>은 이번에 본 범위에서 알려진 위협이 없다는 뜻입니다. 감염되지 않았다는 보증은 아닙니다.</li><li><b>주황</b>은 직접 확인할 것이 있다는 뜻입니다. '지금 할 일'을 위에서부터 해 보세요.</li><li><b>빨강</b>이면 앱을 지우거나 초기화하지 말고, 보고서를 저장해 전문 기관에 상담하세요.</li><li>'검사 실패'는 문제가 없다는 뜻이 아니라 <b>확인하지 못했다</b>는 뜻입니다.</li></ul>
+{% endif %}{% endcall %}
+
+{% call(pic) step(7, "USB 디버깅 끄기") %}{% if pic %}
+{{ phone("개발자 옵션", [("개발자 옵션 사용", "off"), ("USB 디버깅", "off"), ("권한 승인 취소", none)], [0, 1, 2]) }}{% else %}
+<ol><li><b>개발자 옵션</b>에서 <b>USB 디버깅 권한 승인 취소</b>를 누릅니다.</li><li><b>USB 디버깅</b>을 끕니다.</li><li>맨 위의 <b>개발자 옵션</b> 스위치도 끕니다.</li></ol>
+<p>켜 둔 채로 두면 이 휴대폰을 연결한 PC가 자료를 읽을 수 있습니다. 검사가 끝나면 꼭 끄세요.</p>
+{% endif %}{% endcall %}
+{% endblock %}

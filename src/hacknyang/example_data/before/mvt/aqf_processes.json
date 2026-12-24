@@ -1,0 +1,46 @@
+[
+    {
+        "user": "root",
+        "pid": 1,
+        "ppid": 0,
+        "virtual_memory_size": 10000,
+        "resident_set_size": 1000,
+        "wchan": "0",
+        "address": "0",
+        "state": "S",
+        "command": "init"
+    },
+    {
+        "user": "u0_a100",
+        "pid": 1000,
+        "ppid": 600,
+        "virtual_memory_size": 20000,
+        "resident_set_size": 3000,
+        "wchan": "0",
+        "address": "0",
+        "state": "S",
+        "command": "com.example.bank"
+    },
+    {
+        "user": "u0_a101",
+        "pid": 1001,
+        "ppid": 600,
+        "virtual_memory_size": 20000,
+        "resident_set_size": 3000,
+        "wchan": "0",
+        "address": "0",
+        "state": "S",
+        "command": "com.example.notes"
+    },
+    {
+        "user": "u0_a102",
+        "pid": 1002,
+        "ppid": 600,
+        "virtual_memory_size": 20000,
+        "resident_set_size": 3000,
+        "wchan": "0",
+        "address": "0",
+        "state": "S",
+        "command": "com.example.flashlight"
+    }
+]

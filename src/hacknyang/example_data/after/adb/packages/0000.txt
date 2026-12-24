@@ -1,0 +1,3 @@
+Package [com.example.bank]
+  runtime permissions:
+      android.permission.CAMERA: granted=true

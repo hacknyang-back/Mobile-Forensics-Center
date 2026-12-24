@@ -1,0 +1,25 @@
+[
+    {
+        "level": "CRITICAL",
+        "module": "aqf_processes",
+        "message": "Found a known suspicious app with ID \"com.example.flashlight\" matching indicators from \"HackNyang TEST IOC\"",
+        "event_time": "",
+        "event": {
+            "user": "u0_a102",
+            "pid": 1002,
+            "ppid": 600,
+            "virtual_memory_size": 20000,
+            "resident_set_size": 3000,
+            "wchan": "0",
+            "address": "0",
+            "state": "S",
+            "command": "com.example.flashlight"
+        },
+        "matched_indicator": {
+            "value": "com.example.flashlight",
+            "type": "app_ids",
+            "name": "HackNyang TEST IOC",
+            "stix2_file_name": "hacknyang-test-example.stix2"
+        }
+    }
+]

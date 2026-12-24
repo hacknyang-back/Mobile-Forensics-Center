@@ -1,0 +1,82 @@
+[
+    {
+        "level": "CRITICAL",
+        "module": "aqf_packages",
+        "message": "Found a known suspicious app with ID \"com.example.flashlight\" matching indicators from \"HackNyang TEST IOC\"",
+        "event_time": "",
+        "event": {
+            "name": "com.example.flashlight",
+            "installer": "com.android.chrome",
+            "system": false,
+            "disabled": false,
+            "uid": 10102,
+            "files": []
+        },
+        "matched_indicator": {
+            "value": "com.example.flashlight",
+            "type": "app_ids",
+            "name": "HackNyang TEST IOC",
+            "stix2_file_name": "hacknyang-test-example.stix2"
+        }
+    },
+    {
+        "level": "CRITICAL",
+        "module": "aqf_processes",
+        "message": "Found a known suspicious app with ID \"com.example.flashlight\" matching indicators from \"HackNyang TEST IOC\"",
+        "event_time": "",
+        "event": {
+            "user": "u0_a102",
+            "pid": 1002,
+            "ppid": 600,
+            "virtual_memory_size": 20000,
+            "resident_set_size": 3000,
+            "wchan": "0",
+            "address": "0",
+            "state": "S",
+            "command": "com.example.flashlight"
+        },
+        "matched_indicator": {
+            "value": "com.example.flashlight",
+            "type": "app_ids",
+            "name": "HackNyang TEST IOC",
+            "stix2_file_name": "hacknyang-test-example.stix2"
+        }
+    },
+    {
+        "level": "MEDIUM",
+        "module": "aqf_get_prop",
+        "message": "This phone has not received security updates for more than six months (last update: 2025-06-01).",
+        "event_time": "",
+        "event": {
+            "name": "ro.build.version.security_patch",
+            "value": "2025-06-01"
+        },
+        "matched_indicator": null
+    },
+    {
+        "level": "MEDIUM",
+        "module": "aqf_settings",
+        "message": "Found suspicious \"global\" setting \"package_verifier_enable = 0\" (disabled Google Play Protect)",
+        "event_time": "",
+        "event": {
+            "namespace": "global",
+            "user": null,
+            "name": "package_verifier_enable",
+            "value": "0"
+        },
+        "matched_indicator": null
+    },
+    {
+        "level": "MEDIUM",
+        "module": "aqf_settings",
+        "message": "Found suspicious \"secure\" setting \"accessibility_enabled = 1\" (enabled accessibility services)",
+        "event_time": "",
+        "event": {
+            "namespace": "secure",
+            "user": null,
+            "name": "accessibility_enabled",
+            "value": "1"
+        },
+        "matched_indicator": null
+    }
+]

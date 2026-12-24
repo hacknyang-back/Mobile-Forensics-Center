@@ -1,0 +1,8 @@
+[ro.product.manufacturer]: [HackNyang]
+[ro.product.model]: [EXAMPLE-1]
+[ro.build.version.release]: [16]
+[ro.build.version.sdk]: [36]
+[ro.build.version.security_patch]: [@RECENT@]
+[ro.build.type]: [user]
+[ro.product.cpu.abi]: [arm64-v8a]
+[persist.sys.timezone]: [Asia/Seoul]

@@ -101,6 +101,12 @@ def stages(c: Ctx, summary: dict) -> None:
               [Evidence(source="hacknyang", path="summary.json", locator="mode")])
 
 
+    if summary.get("mode") == "example":
+        c.add("STAGE-example", "검사", "예제 검사", "검사 미지원",
+              "화면을 익히기 위한 합성 자료입니다. 실제 휴대폰을 검사한 결과가 아닙니다.",
+              [Evidence(source="hacknyang", path="summary.json", locator="mode")])
+
+
 def device(c: Ctx) -> Device:
     def prop(p):
         t = c.text(f"adb/prop_{p}.txt")

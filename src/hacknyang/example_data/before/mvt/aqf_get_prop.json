@@ -1,0 +1,34 @@
+[
+    {
+        "name": "ro.product.manufacturer",
+        "value": "HackNyang"
+    },
+    {
+        "name": "ro.product.model",
+        "value": "EXAMPLE-1"
+    },
+    {
+        "name": "ro.build.version.release",
+        "value": "16"
+    },
+    {
+        "name": "ro.build.version.sdk",
+        "value": "36"
+    },
+    {
+        "name": "ro.build.version.security_patch",
+        "value": "2025-06-01"
+    },
+    {
+        "name": "ro.build.type",
+        "value": "user"
+    },
+    {
+        "name": "ro.product.cpu.abi",
+        "value": "arm64-v8a"
+    },
+    {
+        "name": "persist.sys.timezone",
+        "value": "Asia/Seoul"
+    }
+]

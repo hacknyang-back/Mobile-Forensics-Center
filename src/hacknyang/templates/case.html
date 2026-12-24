@@ -15,6 +15,7 @@
 <section class="card">
   <h2>항목 요약</h2>
   {% if n.mode == "dry-run" %}<p class="notice warn">합성 픽스처로 만든 결과입니다. 실제 기기 검사 결과가 아닙니다.</p>{% endif %}
+  {% if n.mode == "example" %}<p class="notice warn"><b>예제입니다.</b> 화면을 익히기 위한 합성 자료이며, 실제 휴대폰을 검사한 결과가 아닙니다.</p>{% endif %}
   <p>검사 상태 <b>{{ OVERALL.get(n.overall, n.overall) }}</b>, {{ n.device.manufacturer or "?" }} {{ n.device.model or "?" }}, Android {{ n.device.android or "?" }}, 보안 패치 {{ n.device.security_patch or "?" }}</p>
   {{ F.counts(n) }}
   <p class="notice">IOC가 발견되지 않았다는 것이 감염되지 않았다는 뜻은 아닙니다. 상태는 점수가 아니라 확인이 필요한 정도를 나타냅니다.</p>

@@ -1,0 +1,9 @@
+{
+ "uuid": "00000000-0000-4000-8000-000000000000",
+ "androidqf_version": "example",
+ "started": "2026-01-01T00:00:00Z",
+ "completed": "2026-01-01T00:03:00Z",
+ "tmp_dir": "/data/local/tmp/",
+ "sdcard": "/sdcard/",
+ "cpu": "arm64-v8a"
+}

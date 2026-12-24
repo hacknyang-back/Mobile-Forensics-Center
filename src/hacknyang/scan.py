@@ -347,9 +347,11 @@ def finish(r: Run, started: str, opts: argparse.Namespace) -> int:
         overall, code = "completed", 0
     else:
         overall, code = "partial", 1
-    summary = {"case_id": r.case_id, "mode": "dry-run" if opts.dry_run else "device",
+    mode = getattr(opts, "mode", None) or ("dry-run" if opts.dry_run else "device")
+    summary = {"case_id": r.case_id, "mode": mode,
                "started": started, "finished": now(), "overall": overall, "stages": r.stages,
-               "note": "dry-run은 합성 픽스처 결과이며 실제 기기 검사 성공이 아니다" if opts.dry_run else None}
+               "note": "dry-run은 합성 픽스처 결과이며 실제 기기 검사 성공이 아니다" if opts.dry_run else
+               "예제 자료로 만든 결과이며 실제 휴대폰을 검사한 것이 아니다" if mode == "example" else None}
     try:
         casemod.write_private(casemod.safe_join(r.case, "summary.json"),
                               json.dumps(summary, ensure_ascii=False, indent=1).encode())
@@ -392,6 +394,9 @@ def main(argv: list[str] | None = None) -> int:
     a = sub.add_parser("analyze", help="케이스를 다시 분석해 report/normalized.json 생성")
     a.add_argument("case_id")
     a.add_argument("--cases-root")
+    if osplat.IS_WINDOWS:
+        x = sub.add_parser("example", help="휴대폰 없이 결과 화면을 볼 수 있는 예제 검사를 만든다(합성 자료)")
+        x.add_argument("--cases-root")
     v = sub.add_parser("serve", help="127.0.0.1 대시보드")
     v.add_argument("--port", type=int, default=8765)
     v.add_argument("--connect", help="대시보드에서 검사할 네트워크 ADB 기기 ip:port (AVD)")
@@ -427,6 +432,9 @@ def main(argv: list[str] | None = None) -> int:
         root = Path(opts.cases_root).expanduser() if opts.cases_root else casemod.default_root()
         return enginelock.cmd_verify(opts.golden, root, opts.positive, opts.live_case)
     root = Path(opts.cases_root).expanduser() if opts.cases_root else casemod.default_root()
+    if opts.cmd == "example":
+        from . import example
+        return example.main(root)
     if opts.cmd == "analyze":
         case = casemod.resolve_case(root, opts.case_id)
         n = analyze.analyze(case)

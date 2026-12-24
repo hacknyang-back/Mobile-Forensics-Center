@@ -5,11 +5,12 @@
 {% block title %}개요 · HackNyang MFC{% endblock %}
 {% block body %}
 {% call U.head("개요") %}<a class="btn" href="/new">{{ U.icon("radar") }}새 검사</a>{% endcall %}
+{% if demo %}<p class="notice warn demo"><b>예제 자료로 보여 주는 화면입니다.</b> 실제 휴대폰을 한 번 검사하면 예제는 이 화면에서 빠집니다. <a href="/guide">처음 시작으로 돌아가기</a></p>{% endif %}
 {% if latest %}{{ F.verdict(latest, "/cases/" ~ latest.case_id) }}
 {% else %}
 <section class="card">
 {% call U.empty("radar", "아직 검사 결과가 없습니다", "기기를 연결하고 첫 검사를 하면 여기에 판정과 할 일이 나옵니다. 수 분이 걸립니다.") %}
-<a class="btn" href="/new">새 검사</a><a class="btn secondary" href="/devices">기기 연결 확인</a>{% endcall %}
+{% if guide %}<a class="btn" href="/guide">처음 시작 안내</a>{% else %}<a class="btn" href="/new">새 검사</a>{% endif %}<a class="btn secondary" href="/devices">기기 연결 확인</a>{% endcall %}
 </section>
 {% endif %}
 <div class="kpis">
@@ -17,7 +18,7 @@
     <span class="t-v">{{ device.devices|length if device.devices is defined else '-' }}대</span>
     <span class="t-s">{{ device.target or device.text }}</span></a>
   <a class="kpi" href="/cases"><span class="t-k">{{ U.icon("history") }}검사 횟수</span><span class="t-v">{{ total }}회</span>
-    <span class="t-s">{% if last %}마지막 {{ last }}<br>{% endif %}기기 검사만 셈</span></a>
+    <span class="t-s">{% if last %}마지막 {{ last }}<br>{% endif %}{{ '예제만 있음' if demo else '기기 검사만 셈' }}</span></a>
   <a class="kpi {{ 'lv-' ~ latest.verdict.level if latest and latest.verdict }}" href="{{ '/cases/' ~ latest.case_id if latest else '/cases' }}"><span class="t-k">{{ U.icon("file-text") }}최근 판정</span>
     <span class="t-v">{{ latest.verdict.label if latest and latest.verdict else '없음' }}</span>
     <span class="t-s">{{ latest.case_id if latest else '분석된 검사가 없습니다' }}</span></a>

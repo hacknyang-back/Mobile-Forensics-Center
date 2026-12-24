@@ -1,0 +1,22 @@
+[
+    {
+        "level": "CRITICAL",
+        "module": "aqf_packages",
+        "message": "Found a known suspicious app with ID \"com.example.flashlight\" matching indicators from \"HackNyang TEST IOC\"",
+        "event_time": "",
+        "event": {
+            "name": "com.example.flashlight",
+            "installer": "com.android.chrome",
+            "system": false,
+            "disabled": false,
+            "uid": 10102,
+            "files": []
+        },
+        "matched_indicator": {
+            "value": "com.example.flashlight",
+            "type": "app_ids",
+            "name": "HackNyang TEST IOC",
+            "stix2_file_name": "hacknyang-test-example.stix2"
+        }
+    }
+]

@@ -6,7 +6,7 @@
 {% block body %}
 {% call U.head("케이스 비교") %}<a class="btn secondary" href="/cases">다른 검사 고르기</a>{% endcall %}
 <section class="card">
-  <dl class="kv"><dt>변경 전</dt><dd><a class="id" href="/cases/{{ a }}">{{ a }}</a></dd><dt>변경 후</dt><dd><a class="id" href="/cases/{{ b }}">{{ b }}</a></dd></dl>
+  <dl class="kv"><dt>변경 전</dt><dd><a class="id" href="/cases/{{ a }}">{{ a }}</a>{% if a in examples %} <span class="pill tag">예제</span>{% endif %}</dd><dt>변경 후</dt><dd><a class="id" href="/cases/{{ b }}">{{ b }}</a>{% if b in examples %} <span class="pill tag">예제</span>{% endif %}</dd></dl>
 </section>
 {% if r.error %}<p class="notice warn">{{ r.error }}</p>{% else %}
 <section class="card">

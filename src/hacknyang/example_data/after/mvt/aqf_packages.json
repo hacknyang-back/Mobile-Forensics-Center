@@ -1,0 +1,18 @@
+[
+    {
+        "name": "com.example.bank",
+        "installer": "com.android.vending",
+        "system": false,
+        "disabled": false,
+        "uid": 10100,
+        "files": []
+    },
+    {
+        "name": "com.example.notes",
+        "installer": "com.android.vending",
+        "system": false,
+        "disabled": false,
+        "uid": 10101,
+        "files": []
+    }
+]

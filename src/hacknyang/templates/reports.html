@@ -9,7 +9,7 @@
   <div class="scroll"><table class="mid stack">
     <thead><tr><th>시각</th><th>케이스</th><th>판정</th><th>저장 여부</th><th></th></tr></thead>
     <tbody>{% for c in cases %}
-    <tr><td class="nw" data-label="시각">{{ c.time }}</td><td data-label="케이스"><a class="id" href="/cases/{{ c.id }}">{{ c.id }}</a></td>
+    <tr><td class="nw" data-label="시각">{{ c.time }}</td><td data-label="케이스"><a class="id" href="/cases/{{ c.id }}">{{ c.id }}</a>{% if c.mode == "example" %} <span class="pill tag">예제</span>{% endif %}</td>
       <td data-label="판정"><span>{{ U.level(c) }}</span></td>
       <td class="nw" data-label="저장 여부">{{ '저장됨' if c.report_saved else '저장 안 됨' }}</td>
       <td class="act"><a class="btn small secondary" href="/cases/{{ c.id }}/report">{{ U.icon("eye") }}미리 보기</a>

@@ -15,6 +15,7 @@ key.txt
 .env
 .env.*
 !tests/fixtures/**
+!src/hacknyang/example_data/**
 
 # Python/uv
 .venv/

@@ -24,7 +24,7 @@ from jinja2 import Environment, PackageLoader
 from . import analyze, console
 from . import case as casemod
 from . import compare as comparemod
-from . import engines, osplat
+from . import engines, example, osplat
 from . import trust as trustmod
 from . import winsetup
 from .models import STATUSES, Normalized
@@ -50,6 +50,8 @@ NAV = [{"href": h, "key": k, "label": label, "icon": icon, "group_no": no, "grou
     ("/reports", "reports", "보고서", "file-text", 0), ("/rules", "rules", "탐지 규칙·IOC", "shield-alert", 1),
     ("/engines", "engines", "엔진", "cpu", 1), ("/trust", "trust", "Trust Center", "shield-check", 2),
     ("/audit", "audit", "감사 로그", "scroll-text", 2))]
+if osplat.IS_WINDOWS:
+    NAV.insert(0, {"href": "/guide", "key": "guide", "label": "처음 시작", "icon": "circle-help", "group_no": 0, "group": "점검"})
 THEMES = ("auto", "light", "dark")
 OVERALL = {"completed": "완료", "partial": "일부 실패", "failed": "실패"}
 LEVELS = {"green": "알려진 위협 없음", "orange": "확인할 것 있음", "red": "즉시 조치 필요", "none": "분석 결과 없음"}
@@ -156,7 +158,8 @@ def report_csp(css: str | None = None) -> str:
 def create_app(root: Path, port: int, token: str, connect: str | None = None) -> FastAPI:
     root = osplat.long_path(root)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    job = ScanJob(on_case=lambda cid: console.audit(root, "scan_start", cid))
+    started = {"event": "scan_start"}  # 예제는 감사 로그에 검사로 적지 않는다
+    job = ScanJob(on_case=lambda cid: console.audit(root, started["event"], cid))
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     origins = {f"http://{h}" for h in hosts}
     # 폼 CSRF 토큰: 세션 토큰에서 파생(쿠키 값 자체를 HTML에 넣지 않음)
@@ -216,11 +219,15 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     @app.get("/")
     def index():
         dev = idle if job.running else device_status(connect)
-        cases = [c for c in list_cases(root) if c["mode"] in ("device", "")]  # 검증용 복사본·합성은 통계 제외
+        every = list_cases(root)
+        cases = [c for c in every if c["mode"] in ("device", "")]  # 검증용 복사본·합성은 통계 제외
+        demo = osplat.IS_WINDOWS and not cases and any(c["mode"] == "example" for c in every)
+        if demo:  # 아직 실제 검사가 없으면 예제로 화면을 보여 준다(화면 맨 위에 표시)
+            cases = [c for c in every if c["mode"] == "example"]
         analyzed = [c for c in cases if c["analyzed"]]
         latest = load_normalized(casemod.resolve_case(root, analyzed[0]["id"])) if analyzed else None
         eng = engine_cache.get()
-        return nav_page("overview.html", "overview", device=dev, cases=cases[:5], latest=latest,
+        return nav_page("overview.html", "overview", device=dev, cases=cases[:5], latest=latest, demo=demo, guide=osplat.IS_WINDOWS,
                         total=len(cases), last=cases[0]["time"] if cases else None,
                         ioc=console.ioc_status(), eng=eng, trend=console.trend(cases))
 
@@ -228,6 +235,36 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     def new_scan():
         dev = idle if job.running else device_status(connect)
         return nav_page("new.html", "new", device=dev, consent=CONSENT_TEXT)
+
+    if osplat.IS_WINDOWS:
+        @app.get("/guide")
+        def guide():
+            eng = engine_cache.get()
+            cases = list_cases(root)
+            return nav_page("guide.html", "guide", eng=eng, examples=[c["id"] for c in cases if c["mode"] == "example"][::-1])
+
+        @app.post("/example")
+        async def make_example(request: Request):
+            """예제 검사 만들기: 고정 인자로만 실행하고 실제 검사와 같은 진행 화면을 쓴다."""
+            if await form_of(request) is None:
+                return PlainTextResponse("bad csrf token", status_code=403)
+            if not job.running:
+                started["event"] = "example_start"
+            if not job.start([sys.executable, "-m", "hacknyang.scan", "example", "--cases-root", str(root)]):
+                return nav_page("message.html", "guide", title="이미 검사 중입니다", text="진행 중인 검사가 끝난 뒤 다시 누르세요.",
+                                back="/guide")
+            return RedirectResponse("/progress", status_code=303)
+
+        @app.post("/example/remove")
+        async def remove_example(request: Request):
+            """예제로 표시된 케이스만 지운다(실제 검사 기록은 지우지 않는다)."""
+            if await form_of(request) is None:
+                return PlainTextResponse("bad csrf token", status_code=403)
+            if job.running:
+                return nav_page("message.html", "guide", title="검사 중입니다", text="끝난 뒤 다시 누르세요.", back="/guide")
+            example.remove(root)
+            console.audit(root, "example_remove")
+            return RedirectResponse("/guide", status_code=303)
 
     @app.get("/devices")
     def devices_page():
@@ -250,7 +287,8 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         ca, cb = case_or_404(a), case_or_404(b)
         if ca is None or cb is None or a == b:
             return PlainTextResponse("두 개의 서로 다른 케이스를 고르세요", status_code=400)
-        return nav_page("compare.html", "cases", a=a, b=b, r=comparemod.compare(ca, cb))
+        return nav_page("compare.html", "cases", a=a, b=b, r=comparemod.compare(ca, cb),
+                        examples=[c.name for c in (ca, cb) if example.is_example(c)])
 
     @app.get("/reports")
     def reports():
@@ -305,6 +343,8 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         args = [sys.executable, "-m", "hacknyang.scan", "scan", "--consent", "--cases-root", str(root)]
         if connect:
             args += ["--connect", connect]
+        if not job.running:
+            started["event"] = "scan_start"
         if not job.start(args):
             console.audit(root, "scan_refused")
             return nav_page("message.html", "new", title="이미 검사 중입니다", text="진행 중인 검사가 끝난 뒤 다시 시작하세요.")

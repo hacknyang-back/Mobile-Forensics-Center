@@ -76,6 +76,7 @@
   {% elif v %}<h2>바로 해야 할 조치가 없습니다</h2><p class="muted">알려진 지표와 설정만 본 결과입니다. 감염되지 않았다는 보증은 아닙니다.</p>
   {% else %}<h2>판정 자료가 없습니다</h2><p class="muted">상세 결과에서 실패한 단계를 확인하고 다시 검사하세요.</p>{% endif %}
   {% if n.mode == "dry-run" %}<p class="notice warn">합성 픽스처로 만든 결과입니다. 실제 기기 검사 결과가 아닙니다.</p>{% endif %}
+  {% if n.mode == "example" %}<p class="notice warn"><b>예제입니다.</b> 화면을 익히기 위한 합성 자료이며, 실제 휴대폰을 검사한 결과가 아닙니다.</p>{% endif %}
   {% if n.device.emulator %}<p class="muted">에뮬레이터에서 실행한 검사입니다. 에뮬레이터·개발 빌드 때문에 생기는 경고는 이 판정에서 빼고 상세에만 표시했습니다.</p>{% endif %}
   {% if link %}<div class="v-foot"><a class="btn secondary" href="{{ link }}">결과 자세히 보기</a></div>{% endif %}
   </div>
@@ -86,7 +87,8 @@
 {% set e = n.engine_check %}
 <p class="engine-line{{ ' warn' if e and (not e.verified or e.ioc_stale) }}"><b>사용 엔진과 검증 상태:</b>
   ADB {{ n.engines.adb or '?' }} · AndroidQF {{ n.engines.androidqf or '?' }} · MVT {{ n.engines.mvt or '?' }} —
-  {% if e is none %}검증 기록 없음(엔진 검증 기능 이전에 검사한 케이스)
+  {% if n.mode == "example" %}예제라서 ADB와 AndroidQF는 실행하지 않았고, MVT 결과는 미리 분석해 둔 기록입니다
+  {% elif e is none %}검증 기록 없음(엔진 검증 기능 이전에 검사한 케이스)
   {% elif e.verified %}모두 검증된 버전(engines.lock {{ e.lock_verified_at }})
   {% else %}<b>미검증 버전: {{ e.unverified|join(', ') }}</b> — 검증된 버전과 결과가 다를 수 있습니다{% endif %}
   {% if e is not none %}· IOC {{ e.ioc_updated or '갱신일 확인 불가' }}{% if e.ioc_indicators is not none %}(지표 {% if e.ioc_unique is not none %}고유 {{ e.ioc_unique|num }} / {% endif %}전체 {{ e.ioc_indicators|num }}개){% endif %}{% if e.ioc_stale %} <b>— 갱신 {{ e.ioc_age_days if e.ioc_age_days is not none else '?' }}일 경과, 최신 위협이 빠졌을 수 있음</b>{% endif %}{% endif %}

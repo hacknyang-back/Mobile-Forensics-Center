@@ -1,0 +1,20 @@
+[
+    {
+        "namespace": "global",
+        "user": null,
+        "name": "adb_enabled",
+        "value": "1"
+    },
+    {
+        "namespace": "global",
+        "user": null,
+        "name": "package_verifier_enable",
+        "value": "0"
+    },
+    {
+        "namespace": "secure",
+        "user": null,
+        "name": "accessibility_enabled",
+        "value": "1"
+    }
+]

@@ -1,0 +1,28 @@
+[
+    {
+        "level": "MEDIUM",
+        "module": "aqf_settings",
+        "message": "Found suspicious \"global\" setting \"package_verifier_enable = 0\" (disabled Google Play Protect)",
+        "event_time": "",
+        "event": {
+            "namespace": "global",
+            "user": null,
+            "name": "package_verifier_enable",
+            "value": "0"
+        },
+        "matched_indicator": null
+    },
+    {
+        "level": "MEDIUM",
+        "module": "aqf_settings",
+        "message": "Found suspicious \"secure\" setting \"accessibility_enabled = 1\" (enabled accessibility services)",
+        "event_time": "",
+        "event": {
+            "namespace": "secure",
+            "user": null,
+            "name": "accessibility_enabled",
+            "value": "1"
+        },
+        "matched_indicator": null
+    }
+]
