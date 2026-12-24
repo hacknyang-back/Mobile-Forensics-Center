@@ -128,16 +128,17 @@ class Masker:
         return s
 
 
-def leaks(s: str) -> list[str]:
-    """가려지지 않은 값 종류. 비어 있어야 공개(화면·저장소)할 수 있다."""
+def leaks(s: str, names: bool = True) -> list[str]:
+    """가려지지 않은 값 종류. 비어 있어야 공개(화면·저장소)할 수 있다. names=False면 이 PC의 계정·호스트 이름은 보지 않는다."""
     out = []
+    s = s.replace("<user>", "").replace("<host>", "")  # Masker가 넣은 표시. 계정 이름이 'user'면 노출로 잘못 걸린다
     if "/home/" in s or str(Path.home()) in s:
         out.append("홈 경로")
     if any(_private(m.group(1)) for m in IP_RE.finditer(s)):
         out.append("사설 IP")
     if MAC_RE.search(s):
         out.append("MAC 주소")
-    for word, name in ((socket.gethostname(), "호스트 이름"), (getpass.getuser(), "사용자 이름")):
+    for word, name in ((socket.gethostname(), "호스트 이름"), (getpass.getuser(), "사용자 이름")) if names else ():
         if word and len(word) >= 3 and re.search(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", s):
             out.append(name)
     return out
@@ -756,6 +757,7 @@ def evidence_file(name: str, t: dict | None = None) -> tuple[Path, str] | None:
     if hashlib.sha256(data).hexdigest() != rec.get("sha256"):
         return None
     text = data.decode("utf-8", "replace")
-    if leaks(text):
+    # Windows판은 다른 PC에서 만든 증거를 함께 배포한다. 이름 검사는 만들 때(Ctx.save) 이미 했고, 보는 사람의 계정 이름과는 무관하다
+    if leaks(text, names=not osplat.IS_WINDOWS):
         return None
     return p, text

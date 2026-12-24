@@ -33,6 +33,19 @@ def test_masker_hides_env_values_and_keeps_public_ip():
     assert set(trust.leaks(s)) >= {"홈 경로", "사설 IP", "MAC 주소"}
 
 
+def test_common_word_account_name_is_masked_and_evidence_still_opens(tmp_path, monkeypatch):
+    """계정 이름이 'user'처럼 흔한 단어여도 가린 결과를 '노출'로 잘못 보지 않고, 증거 화면도 열린다(Windows PC에서 발견)."""
+    monkeypatch.setattr(getpass, "getuser", lambda: "user")
+    out = trust.Masker()("owner=user, path=/x")
+    assert "<user>" in out and trust.leaks(out) == []
+    assert trust.leaks("owner=user") == ["사용자 이름"]  # 가리지 않은 값은 그대로 잡는다
+    if WINDOWS:  # 다른 PC에서 만들어 배포한 증거: 보는 사람의 계정 이름과 우연히 같은 단어는 노출이 아니다
+        monkeypatch.setattr(trust, "EVIDENCE_DIR", tmp_path)
+        (tmp_path / "a.txt").write_bytes(b"user agent")
+        t = {"checks": [{"evidence": [{"file": "a.txt", "sha256": hashlib.sha256(b"user agent").hexdigest()}]}]}
+        assert trust.evidence_file("a.txt", t) is not None
+
+
 STRACE = """\
 101 execve("/home/u/.venv/bin/python", ["python", "-m", "hacknyang.scan"], 0x1 /* 30 vars */) = 0
 102 execve("/usr/local/sbin/adb", ["adb", "devices"], 0x1) = -1 ENOENT (No such file or directory)

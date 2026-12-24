@@ -1,8 +1,11 @@
 """scripts/release.py: SBOM에 엔진(ADB·AndroidQF·MVT와 MVT 의존성 wheel 해시) 포함, SHA256SUMS가 sha256sum -c로 맞는지."""
 
 import importlib.util
+import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("release", ROOT / "scripts" / "release.py")
@@ -34,6 +37,7 @@ def test_sbom_adds_engines_with_hashes(tmp_path):
     assert bom["metadata"]["component"]["hashes"][0]["content"] == release.sha256(whl)
 
 
+@pytest.mark.skipif(shutil.which("sha256sum") is None, reason="sha256sum 없음(Git for Windows의 usr/bin이 PATH에 없는 PC)")
 def test_sha256sums_verifies_with_coreutils(tmp_path):
     files = []
     for n in ("hacknyang-0.1.0.tar.gz", "hacknyang-0.1.0.cdx.json"):
