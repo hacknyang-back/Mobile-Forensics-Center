@@ -1,10 +1,10 @@
 # 자동 생성: Windows에서 실행한 hacknyang trust verify. 손으로 고치지 않는다(digest가 checks와 맞지 않으면 테스트 실패).
 # 원본 출력은 만든 PC에만 있고, 가린 증거는 docs/security/windows/에 있다. Linux판 기록은 trust.yaml.
 generator: hacknyang trust verify
-updated: 2026-12-25 01:07
-commit: e5ec80d+수정 중
+updated: 2026-12-25 01:40
+commit: cd6d100
 tests:
-  passed: null
+  passed: 362
   failed: 0
 checks:
 - id: sast
@@ -24,7 +24,7 @@ checks:
   date: '2026-12-25'
   evidence:
   - file: bandit.json
-    sha256: 18353a9c75a9d9aa77f11bea6b48495984de9a7edbb52c53a8b3888ba59ea9de
+    sha256: 6e935a5d4b3c98b4a984566236cf616372c5e22cb7df48448288a70517dd2d9a
   external: null
 - id: sca
   area: 의존성 취약점(SCA)
@@ -83,16 +83,18 @@ checks:
   iso27037: '-'
   nist: '-'
   version: Defender 4.18.26110.10, 정의 1.467.152.0(2026-12-24)
-  ok: true
-  status: PASS
-  result: '엔진 파일 2449개(ADB, MVT): 위협 없음. 이 PC에 없어 검사하지 못한 엔진: AndroidQF.'
+  ok: false
+  status: PARTIAL
+  result: '엔진 파일 4856개(ADB, MVT): 위협 없음. 이 PC에 없어 검사하지 못한 엔진: AndroidQF.'
   data:
-    files: 2449
+    files: 4856
     infected: 0
+    scanned: 2
+    engines: 3
   date: '2026-12-25'
   evidence:
   - file: defender.json
-    sha256: 3a6c3a9b397b67f937c73783ee7c79321852d9cdb0de6fd2829fda3e02b9b90d
+    sha256: 7bfc0e038c7734b26e76ab00305f6f49f8c501c90b7f4b59d557de3851efd1bf
   external: null
 - id: network
   area: 외부 통신
@@ -139,6 +141,27 @@ checks:
   - file: integrity.json
     sha256: d91047385b8e5c3f3681660f52dfb96cc9ace6fc80e9519c5d8a58ed23953572
   external: null
+- id: input
+  area: 입력 검증
+  tool: pytest
+  asvs: V5.1.3 허용 목록 검증 · V5.1.4 구조 검증 · V5.3.3 XSS · V5.3.8 OS 명령 삽입 · V12.3.1 경로 이탈
+  iso27037: '-'
+  nist: '-'
+  version: pytest 9.2.0
+  ok: true
+  status: PASS
+  result: 전체 테스트 362개 통과, 실패 0 (명령 삽입·손상 입력·XSS·경로 이탈·조작된 MVT 결과 포함)
+  data:
+    tests: 370
+    failures: 0
+    errors: 0
+    skipped: 8
+    passed: 362
+  date: '2026-12-25'
+  evidence:
+  - file: pytest.xml
+    sha256: e5ce8125202b022c3d918549a3baae4fcb5a9c8dc1821a68c95934e8b1666ee3
+  external: null
 - id: access
   area: 접근 통제
   tool: pytest + netstat + 폴더 권한(ACL)
@@ -148,19 +171,19 @@ checks:
   version: pytest 9.2.0
   ok: true
   status: PASS
-  result: 토큰·Host·Origin·CSRF·경로 이탈 테스트 43개 통과, 대시보드 127.0.0.1만 수신, 합성 케이스를 볼 수 있는 다른 계정 0개
+  result: 토큰·Host·Origin·CSRF·경로 이탈 테스트 44개 통과, 대시보드 127.0.0.1만 수신, 합성 케이스를 볼 수 있는 다른 계정 0개
   data:
-    passed: 43
+    passed: 44
     local_only: true
     open_bits: 0
   date: '2026-12-25'
   evidence:
   - file: pytest-access.xml
-    sha256: 81f7f39195da1c8d620cbacaaf4d4502f381ed322c6131b3b3d1998782daede4
+    sha256: 0806e6c6e71215d5ee620cf7189c9a1166b4f1f9f985ca2e6072161b9390e0e8
   - file: windows-access.json
-    sha256: af3fab372d8e9817508b253b69b30308464b0dc211944d94cc4dbe895aa8117d
+    sha256: a741d9b3a8d6c5c378f472a8616fc38f00b9738576768c2deb3749d0dde876a2
   external: null
-digest: ada73844fbd6c5f3603683ad789ae532bf6218477fa74831c02820cbecf795b7
+digest: eb0b9efbc1c3ba9986f8112b8e577029afb7d3713f5aedaf6e8b7e3cb1589b0b
 detection:
 - id: TC-DET-01
   name: 기준 상태

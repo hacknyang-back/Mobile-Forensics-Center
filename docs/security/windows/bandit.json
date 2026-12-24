@@ -1,6 +1,6 @@
 {
  "errors": [],
- "generated_at": "2026-12-24T16:06:11Z",
+ "generated_at": "2026-12-24T16:35:52Z",
  "metrics": {
   "_totals": {
    "CONFIDENCE.HIGH": 16,
@@ -11,7 +11,7 @@
    "SEVERITY.LOW": 16,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 3662,
+   "loc": 3721,
    "nosec": 0,
    "skipped_tests": 3
   },
@@ -37,7 +37,7 @@
    "SEVERITY.LOW": 0,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 373,
+   "loc": 382,
    "nosec": 0,
    "skipped_tests": 0
   },
@@ -89,7 +89,7 @@
    "SEVERITY.LOW": 0,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 215,
+   "loc": 217,
    "nosec": 0,
    "skipped_tests": 0
   },
@@ -102,7 +102,7 @@
    "SEVERITY.LOW": 0,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 348,
+   "loc": 351,
    "nosec": 0,
    "skipped_tests": 1
   },
@@ -115,7 +115,7 @@
    "SEVERITY.LOW": 3,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 198,
+   "loc": 200,
    "nosec": 0,
    "skipped_tests": 0
   },
@@ -193,7 +193,7 @@
    "SEVERITY.LOW": 6,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 797,
+   "loc": 816,
    "nosec": 0,
    "skipped_tests": 2
   },
@@ -206,7 +206,7 @@
    "SEVERITY.LOW": 2,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 372,
+   "loc": 373,
    "nosec": 0,
    "skipped_tests": 0
   },
@@ -219,7 +219,7 @@
    "SEVERITY.LOW": 0,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 120,
+   "loc": 125,
    "nosec": 0,
    "skipped_tests": 0
   },
@@ -232,7 +232,7 @@
    "SEVERITY.LOW": 0,
    "SEVERITY.MEDIUM": 0,
    "SEVERITY.UNDEFINED": 0,
-   "loc": 97,
+   "loc": 115,
    "nosec": 0,
    "skipped_tests": 0
   }
@@ -301,7 +301,7 @@
    "test_name": "subprocess_without_shell_equals_true"
   },
   {
-   "code": "7 import re\n8 import subprocess\n9 import tempfile\n",
+   "code": "8 import re\n9 import subprocess\n10 import tempfile\n",
    "col_offset": 0,
    "end_col_offset": 17,
    "filename": "src\\hacknyang\\engines.py",
@@ -312,16 +312,16 @@
    },
    "issue_severity": "LOW",
    "issue_text": "Consider possible security implications associated with the subprocess module.",
-   "line_number": 8,
+   "line_number": 9,
    "line_range": [
-    8
+    9
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess",
    "test_id": "B404",
    "test_name": "blacklist"
   },
   {
-   "code": "63         else:\n64             p = subprocess.run(args, capture_output=True, timeout=timeout, shell=False, check=False, cwd=cwd)\n65     except subprocess.TimeoutExpired as e:\n",
+   "code": "64         else:\n65             p = subprocess.run(args, capture_output=True, timeout=timeout, shell=False, check=False, cwd=cwd)\n66     except subprocess.TimeoutExpired as e:\n",
    "col_offset": 16,
    "end_col_offset": 109,
    "filename": "src\\hacknyang\\engines.py",
@@ -332,16 +332,16 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 64,
+   "line_number": 65,
    "line_range": [
-    64
+    65
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
    "test_name": "subprocess_without_shell_equals_true"
   },
   {
-   "code": "76     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:\n77         proc = subprocess.Popen(args, stdout=out, stderr=err, stdin=subprocess.DEVNULL, cwd=cwd, shell=False,\n78                                 **osplat.new_group())\n79         try:\n",
+   "code": "77     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:\n78         proc = subprocess.Popen(args, stdout=out, stderr=err, stdin=subprocess.DEVNULL, cwd=cwd, shell=False,\n79                                 **osplat.new_group())\n80         try:\n",
    "col_offset": 15,
    "end_col_offset": 53,
    "filename": "src\\hacknyang\\engines.py",
@@ -352,10 +352,10 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 77,
+   "line_number": 78,
    "line_range": [
-    77,
-    78
+    78,
+    79
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
@@ -422,7 +422,7 @@
    "test_name": "blacklist"
   },
   {
-   "code": "170     try:\n171         return subprocess.run(args, capture_output=True, text=True, errors=\"replace\", timeout=timeout, **kw)\n172     except FileNotFoundError:\n",
+   "code": "183     try:\n184         return subprocess.run(args, capture_output=True, text=True, errors=\"replace\", timeout=timeout, **kw)\n185     except FileNotFoundError:\n",
    "col_offset": 15,
    "end_col_offset": 108,
    "filename": "src\\hacknyang\\trust.py",
@@ -433,16 +433,16 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 171,
+   "line_number": 184,
    "line_range": [
-    171
+    184
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
    "test_name": "subprocess_without_shell_equals_true"
   },
   {
-   "code": "327     env = {**os.environ, \"HACKNYANG_ADB\": \"/nonexistent/adb\", \"HACKNYANG_ANDROIDQF\": \"/nonexistent/androidqf\"}\n328     p = subprocess.Popen([sys.executable, \"-m\", \"hacknyang.scan\", \"serve\", \"--port\", str(port),\n329                           \"--cases-root\", str(cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n330                          text=True, env=env, start_new_session=True)\n331     try:\n",
+   "code": "340     env = {**os.environ, \"HACKNYANG_ADB\": \"/nonexistent/adb\", \"HACKNYANG_ANDROIDQF\": \"/nonexistent/androidqf\"}\n341     p = subprocess.Popen([sys.executable, \"-m\", \"hacknyang.scan\", \"serve\", \"--port\", str(port),\n342                           \"--cases-root\", str(cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n343                          text=True, env=env, start_new_session=True)\n344     try:\n",
    "col_offset": 8,
    "end_col_offset": 68,
    "filename": "src\\hacknyang\\trust.py",
@@ -453,18 +453,18 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 328,
+   "line_number": 341,
    "line_range": [
-    328,
-    329,
-    330
+    341,
+    342,
+    343
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
    "test_name": "subprocess_without_shell_equals_true"
   },
   {
-   "code": "550         args = [\"sg\", \"wireshark\", \"-c\", \" \".join(shlex.quote(a) for a in args)]\n551     return subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)\n552 \n",
+   "code": "563         args = [\"sg\", \"wireshark\", \"-c\", \" \".join(shlex.quote(a) for a in args)]\n564     return subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)\n565 \n",
    "col_offset": 11,
    "end_col_offset": 108,
    "filename": "src\\hacknyang\\trust.py",
@@ -475,16 +475,16 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 551,
+   "line_number": 564,
    "line_range": [
-    551
+    564
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
    "test_name": "subprocess_without_shell_equals_true"
   },
   {
-   "code": "602     # -I2: strace는 '-o FILE PROG' 형태에서 기본으로 SIGTERM을 막는다(-I3). 끝낼 수 있게 풀어 둔다\n603     p = subprocess.Popen([\"strace\", \"-I2\", \"-f\", \"-qq\", \"-e\", \"trace=execve,connect,bind\", \"-o\", str(st),\n604                           sys.executable, \"-m\", \"hacknyang.scan\", \"scan\", \"--consent\", \"--connect\", cx.connect,\n605                           \"--cases-root\", str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n606                          text=True, start_new_session=True)\n607     lines: list[str] = []\n",
+   "code": "615     # -I2: strace는 '-o FILE PROG' 형태에서 기본으로 SIGTERM을 막는다(-I3). 끝낼 수 있게 풀어 둔다\n616     p = subprocess.Popen([\"strace\", \"-I2\", \"-f\", \"-qq\", \"-e\", \"trace=execve,connect,bind\", \"-o\", str(st),\n617                           sys.executable, \"-m\", \"hacknyang.scan\", \"scan\", \"--consent\", \"--connect\", cx.connect,\n618                           \"--cases-root\", str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n619                          text=True, start_new_session=True)\n620     lines: list[str] = []\n",
    "col_offset": 8,
    "end_col_offset": 59,
    "filename": "src\\hacknyang\\trust.py",
@@ -495,19 +495,19 @@
    },
    "issue_severity": "LOW",
    "issue_text": "Starting a process with a partial executable path",
-   "line_number": 603,
+   "line_number": 616,
    "line_range": [
-    603,
-    604,
-    605,
-    606
+    616,
+    617,
+    618,
+    619
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b607_start_process_with_partial_path.html",
    "test_id": "B607",
    "test_name": "start_process_with_partial_path"
   },
   {
-   "code": "602     # -I2: strace는 '-o FILE PROG' 형태에서 기본으로 SIGTERM을 막는다(-I3). 끝낼 수 있게 풀어 둔다\n603     p = subprocess.Popen([\"strace\", \"-I2\", \"-f\", \"-qq\", \"-e\", \"trace=execve,connect,bind\", \"-o\", str(st),\n604                           sys.executable, \"-m\", \"hacknyang.scan\", \"scan\", \"--consent\", \"--connect\", cx.connect,\n605                           \"--cases-root\", str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n606                          text=True, start_new_session=True)\n607     lines: list[str] = []\n",
+   "code": "615     # -I2: strace는 '-o FILE PROG' 형태에서 기본으로 SIGTERM을 막는다(-I3). 끝낼 수 있게 풀어 둔다\n616     p = subprocess.Popen([\"strace\", \"-I2\", \"-f\", \"-qq\", \"-e\", \"trace=execve,connect,bind\", \"-o\", str(st),\n617                           sys.executable, \"-m\", \"hacknyang.scan\", \"scan\", \"--consent\", \"--connect\", cx.connect,\n618                           \"--cases-root\", str(cx.cases_root)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n619                          text=True, start_new_session=True)\n620     lines: list[str] = []\n",
    "col_offset": 8,
    "end_col_offset": 59,
    "filename": "src\\hacknyang\\trust.py",
@@ -518,12 +518,12 @@
    },
    "issue_severity": "LOW",
    "issue_text": "subprocess call - check for execution of untrusted input.",
-   "line_number": 603,
+   "line_number": 616,
    "line_range": [
-    603,
-    604,
-    605,
-    606
+    616,
+    617,
+    618,
+    619
    ],
    "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
    "test_id": "B603",
