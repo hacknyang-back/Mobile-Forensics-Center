@@ -11,11 +11,13 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import case as casemod
 from . import osplat
 
 SERIAL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 PACKAGE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$")
 MAX_JSON = 64 * 1024 * 1024
+MVT_LONGEST_OUTPUT = 80  # <case>/mvt 아래 결과 파일 이름의 여유
 osplat.configure_environment()  # ADB_MDNS=0, Windows는 MFC 전용 adb 포트·UTF-8
 
 
@@ -191,6 +193,38 @@ def mvt_args(exe: Path, acquisition_dir: Path, out_dir: Path) -> list[str]:
     # 검사 중 외부 통신 방지: 업데이트 확인 끄기(mvt-android --help 전역 옵션). --virustotal 금지.
     return [str(exe), "--disable-update-check", "--disable-indicator-update-check",
             "check-androidqf", "-n", "--output", str(out_dir), str(acquisition_dir)]
+
+
+def run_mvt(exe: Path, case: Path, timeout: float, extra: list[str] | None = None) -> Cmd:
+    """<case>/acquisition을 분석해 <case>/mvt에 쓴다. extra는 check-androidqf의 추가 인자.
+    Windows에서 경로가 MVT가 읽을 수 없을 만큼 길면 실행하지 않고 실패(rc None)로 돌려준다."""
+    acq = casemod.find_acquisition(case / "acquisition") or case / "acquisition"
+    rel = acq.relative_to(case)
+    longest = max((len(str(p.relative_to(case))) for p in acq.rglob("*")), default=0) if osplat.IS_WINDOWS else 0
+    try:
+        with osplat.short_case(case, max(longest, len("mvt") + MVT_LONGEST_OUTPUT)) as view:
+            args = mvt_args(exe, view / rel, view / "mvt")
+            i = args.index("check-androidqf") + 1
+            args[i:i] = extra or []
+            cmd = run(args, timeout)
+            cmd.args = [a.replace(str(view), str(case)) for a in cmd.args]  # 기록에는 연결 폴더가 아니라 케이스
+            return cmd
+    except OSError as e:
+        return Cmd(mvt_args(exe, acq, case / "mvt"), None, b"", f"{type(e).__name__}: path too long for MVT", 0.0)
+
+
+_MVT_LOG = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ - (\S+) - ERROR - ")
+
+
+def mvt_failed_modules(out_dir: Path) -> list[str]:
+    """command.log에 오류를 남긴 모듈. MVT는 모듈이 실패해도 종료 코드 0과 info.json을 남기므로(common/module.py
+    run_module) 이것까지 봐야 '경고 0건'을 믿을 수 있다. 기록이 없으면 확인할 수 없으므로 실패로 본다."""
+    try:
+        with open(out_dir / "command.log", encoding="utf-8", errors="replace") as f:
+            hits = [m.group(1).rsplit(".", 1)[-1][:40] for ln in f if (m := _MVT_LOG.match(ln))]
+    except OSError:
+        return ["command.log 없음"]
+    return list(dict.fromkeys(hits))[:20]
 
 
 def mvt_alerts(out_dir: Path) -> dict | None:

@@ -153,6 +153,7 @@ def report_csp(css: str | None = None) -> str:
 
 
 def create_app(root: Path, port: int, token: str, connect: str | None = None) -> FastAPI:
+    root = osplat.long_path(root)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     job = ScanJob(on_case=lambda cid: console.audit(root, "scan_start", cid))
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -377,7 +378,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
 def serve(root: Path, port: int, connect: str | None) -> int:
     import uvicorn
     token = secrets.token_urlsafe(32)
-    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    osplat.long_path(root).mkdir(mode=0o700, parents=True, exist_ok=True)
     print(f"HackNyang MFC 대시보드: http://127.0.0.1:{port}/?token={token}\n(이 주소는 이 세션에서만 유효합니다. Ctrl+C로 종료)",
           flush=True)
     uvicorn.run(create_app(root, port, token, connect), host="127.0.0.1", port=port,

@@ -25,6 +25,7 @@ def default_root() -> Path:
 def new_case(root: Path) -> tuple[str, Path]:
     """시각+무작위 ID(시리얼 미포함), 권한 700."""
     os.umask(0o077)
+    root = osplat.long_path(root)
     root.mkdir(parents=True, exist_ok=True)
     case_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
     case = root / case_id
@@ -38,6 +39,7 @@ def resolve_case(root: Path, case_id: str) -> Path:
     """외부에서 받은 케이스 ID → 경로. 형식과 root 하위 여부 검증(TC-SEC-17)."""
     if not CASE_ID_RE.fullmatch(case_id):
         raise ValueError("invalid case id")
+    root = osplat.long_path(root)
     p = (root / case_id).resolve()
     if p.parent != root.resolve():
         raise ValueError("case path escapes root")

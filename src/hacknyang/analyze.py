@@ -250,7 +250,7 @@ def _ioc_file(mi) -> str:
 
 def mvt(c: Ctx, summary: dict) -> None:
     st = summary.get("stages", {}).get("mvt", {}).get("status")
-    if st != "ok":
+    if st not in ("ok", "warning"):
         return  # stages()가 실패로 기록
     alerts = c.json("mvt/alerts.json") if casemod.safe_join(c.case, "mvt", "alerts.json").exists() else []
     if not isinstance(alerts, list):
@@ -283,7 +283,7 @@ def mvt(c: Ctx, summary: dict) -> None:
                   test_ioc=test)
         else:
             mvt_alert(c, i, module, level, str(a.get("message", "")), ev, seen)
-    if real_ioc == 0:
+    if real_ioc == 0 and st == "ok":  # 일부 모듈이 실패했으면 '일치 없음'이라고 말하지 않는다
         c.add("IOC-NONE", "포렌식", "알려진 IOC와 일치한 항목 없음", "특이사항 없음",
               "현재 IOC 목록 기준 일치 없음. 감염되지 않았다는 보증은 아닙니다.",
               [Evidence(source="mvt", path="mvt/info.json")])

@@ -322,13 +322,13 @@ def regression(golden: Path, root: Path, positive: str) -> tuple[bool, list[str]
         pos, neg = Path(td) / f"{testioc.PREFIX}positive.stix2", Path(td) / f"{testioc.PREFIX}negative.stix2"
         pos.write_text(json.dumps(testioc.bundle(positive)))
         neg.write_text(json.dumps(testioc.bundle(testioc.NEGATIVE)))
-        args = engines.mvt_args(engines.engine_paths()["mvt-android"], acq, case / "mvt")
-        i = args.index("check-androidqf") + 1
-        args[i:i] = ["--iocs", str(pos), "--iocs", str(neg)]
-        cmd = engines.run(args, 1800)
+        cmd = engines.run_mvt(engines.engine_paths()["mvt-android"], case, 1800, ["--iocs", str(pos), "--iocs", str(neg)])
     alerts = engines.mvt_alerts(case / "mvt") if cmd.ok else None
     checks.append(f"MVT 실행: {'완료' if alerts is not None else '실패'}")
     ok &= alerts is not None
+    if osplat.IS_WINDOWS and (bad := engines.mvt_failed_modules(case / "mvt")):
+        checks.append(f"MVT 모듈 실패: {', '.join(bad)}")
+        ok = False
     raw = json.loads((case / "mvt" / "alerts.json").read_text("utf-8")) if (case / "mvt" / "alerts.json").is_file() else []
     files = [str((a.get("matched_indicator") or {}).get("stix2_file_name", "")) for a in raw if isinstance(a, dict)]
     p_hit = sum(f.endswith("positive.stix2") for f in files)

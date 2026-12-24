@@ -9,12 +9,17 @@ Windows에서 무엇을 실측했고 무엇이 남았는지는 docs/windows/PORT
 
 from __future__ import annotations
 
+import errno
 import os
 import re
+import secrets
 import shutil
 import signal
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 IS_WINDOWS = sys.platform == "win32"
@@ -22,6 +27,9 @@ IS_WINDOWS = sys.platform == "win32"
 WINDOWS_ADB_PORT = "15037"
 _ILLEGAL = re.compile(r'[<>:"\\|?*\x00-\x1f]')
 _RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)", re.I)
+_LONG, _LONG_UNC = "\\\\?\\", "\\\\?\\UNC\\"
+PLAIN_LIMIT = 240  # 접두어 없는 경로의 안전선. Windows 한계는 파일 259자, 폴더 247자
+STALE_LINK_S = 2 * 24 * 3600
 
 
 def supported_python() -> bool:
@@ -36,6 +44,9 @@ def configure_environment() -> None:
         os.environ["ANDROID_ADB_SERVER_PORT"] = port
     if IS_WINDOWS:
         os.environ.setdefault("PYTHONUTF8", "1")  # 한국어 Windows의 파이프 출력은 cp949
+        # Python은 TMPDIR를 TEMP보다 먼저 쓴다. 다른 프로그램이 모두가 읽는 공용 폴더로 바꿔 둔 PC가 있었다
+        # → 엔진 출력(앱 목록 등)이 그리로 가지 않게 Windows 표준인 TEMP(사용자 전용)만 쓴다
+        os.environ.pop("TMPDIR", None)
 
 
 # ---------------------------------------------------------------- 경로
@@ -47,6 +58,69 @@ def _local_appdata() -> Path:
 def data_root() -> Path:
     """작업 폴더. Windows는 OneDrive가 동기화하는 문서 폴더를 피한다."""
     return _local_appdata() / "HackNyang" / "MFC" if IS_WINDOWS else Path.home() / "HackNyangLab"
+
+
+def long_path(p: Path) -> Path:
+    """260자가 넘어도 읽고 쓸 수 있는 형태(Windows의 '\\\\?\\' 접두어). 여러 번 불러도 같다. Linux는 그대로."""
+    if not IS_WINDOWS or str(p).startswith(_LONG):
+        return p
+    s = os.path.abspath(p)
+    return Path(_LONG_UNC + s[2:] if s.startswith("\\\\") else _LONG + s)
+
+
+def plain_path(p: Path) -> Path:
+    """접두어를 뗀 보통 경로. 외부 프로그램에는 이 형태만 넘긴다(MVT는 접두어가 있으면 모듈이 파일을 못 찾는다)."""
+    s = str(p)
+    if s.startswith(_LONG_UNC):
+        return Path("\\\\" + s[len(_LONG_UNC):])
+    return Path(s[len(_LONG):]) if s.startswith(_LONG) else p
+
+
+@contextmanager
+def short_case(case: Path, longest: int) -> Iterator[Path]:
+    """외부 엔진에 넘길 케이스 경로. longest는 그 아래에서 쓸 가장 긴 상대 경로의 글자 수.
+
+    Linux와 짧은 경로는 있는 그대로. Windows에서 길면 짧은 연결 폴더(junction, 관리자 권한 불필요)를 잠시 만든다.
+    자료를 복사하지 않으므로 증거가 다른 곳에 남지 않고, 끝나면 연결만 지운다. 그래도 길면 OSError."""
+    if not IS_WINDOWS:
+        yield case
+        return
+    plain = plain_path(case)
+    if len(str(plain)) + 1 + longest <= PLAIN_LIMIT:
+        yield plain
+        return
+    import _winapi  # Windows에만 있다
+    too_long = OSError(errno.ENAMETOOLONG, "path too long for external engines")
+    if str(plain).startswith("\\\\"):  # 네트워크 폴더에는 연결을 만들 수 없다
+        raise too_long
+    home = data_root() / "links"
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for old in home.iterdir():  # 강제 종료된 검사가 남긴 연결. rmdir은 연결만 지우고 안의 자료는 건드리지 않는다
+        if old.is_junction() and time.time() - old.lstat().st_ctime > STALE_LINK_S:
+            os.rmdir(old)
+    made: list[Path] = []
+
+    def link(target: Path) -> Path:
+        p = home / secrets.token_hex(4)
+        try:
+            _winapi.CreateJunction(str(target), str(p))
+        except OSError:
+            raise too_long from None
+        made.append(p)
+        return p
+    try:
+        base = Path(plain.anchor)
+        for part in plain.parts[1:]:  # 연결 대상도 260자를 못 넘으므로 긴 경로는 나눠서 잇는다
+            if len(str(base / part)) > PLAIN_LIMIT:
+                base = link(base)
+            base = base / part
+        view = link(base)
+        if len(str(view)) + 1 + longest > PLAIN_LIMIT:
+            raise too_long
+        yield view
+    finally:
+        for p in reversed(made):
+            os.rmdir(p)
 
 
 def exe_name(name: str) -> str:

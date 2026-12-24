@@ -30,6 +30,7 @@ CONSENT_TEXT = (
 )
 FIXTURE_ADB_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,80}\.txt$")
 MAX_PACKAGE_DUMPS = 300
+AQF_LONGEST_OUTPUT = 100  # acquisition-archive/<UUID>.zip과 임시 이름의 여유
 
 
 def now() -> str:
@@ -42,6 +43,7 @@ class Run:
     def __init__(self, case_id: str, case: Path, secrets: list[str], quiet: bool):
         self.case_id, self.case, self.secrets, self.quiet = case_id, case, secrets, quiet
         self.stages: dict[str, dict] = {}
+        self.views: list[Path] = []  # 외부 엔진에 넘긴 짧은 경로(osplat.short_case). 기록에서 <case>로 바꾼다
         self.cmdlog = casemod.safe_join(case, "commands.jsonl")
 
     def say(self, msg: str) -> None:
@@ -51,7 +53,9 @@ class Run:
     def log_cmd(self, stage: str, cmd: engines.Cmd) -> None:
         """실행 명령 기록(01 문서 13.1): 시리얼 마스킹, 경로는 <case>/~ 로 축약."""
         def clean(s: str) -> str:
-            s = s.replace(str(self.case), "<case>").replace(str(Path.home()), "~")
+            for p in (*self.views, self.case, osplat.plain_path(self.case)):
+                s = s.replace(str(p), "<case>")
+            s = s.replace(str(Path.home()), "~")
             return engines.mask(s, self.secrets)
         rec = {"stage": stage, "args": [clean(a) for a in cmd.args], "rc": cmd.rc,
                "duration_s": cmd.duration_s, "timed_out": cmd.timed_out, "stderr": clean(cmd.err)}
@@ -214,13 +218,17 @@ def _run_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) -> Non
     else:
         r.say("[MVT — 모바일 침해 흔적 분석 도구] IOC 분석 중")
         out = casemod.safe_join(r.case, "mvt")
-        cmd = engines.run(engines.mvt_args(paths["mvt-android"], acq, out), timeout=opts.mvt_timeout)
+        cmd = engines.run_mvt(paths["mvt-android"], r.case, opts.mvt_timeout)
         r.log_cmd("mvt", cmd)
         alerts = engines.mvt_alerts(out) if cmd.ok else None
         status = "ok" if cmd.ok and alerts is not None else "failed"
+        extra = {}
+        if status == "ok" and osplat.IS_WINDOWS and (bad_modules := engines.mvt_failed_modules(out)):
+            status, extra = "warning", {"failed": bad_modules}  # 종료 코드는 0이어도 일부 모듈이 읽지 못했다
         r.stage("mvt", status, rc=cmd.rc, timed_out=cmd.timed_out, duration_s=cmd.duration_s,
-                alerts=alerts, reason=None if status == "ok" else
-                ("timeout" if cmd.timed_out else "exit code or alerts.json unreadable"))
+                alerts=alerts, reason=None if status != "failed" else
+                ("timeout" if cmd.timed_out else "path too long for MVT" if "path too long" in cmd.err
+                 else "exit code or alerts.json unreadable"), **extra)
         bad = casemod.verify_manifest(acq, casemod.safe_join(r.case, "integrity", "acquisition.sha256"))
         r.stage("integrity_after_mvt", "ok" if not bad else "failed", mismatch=len(bad))
         r.say(f"[MVT] {status} — 경고 {json.dumps(alerts, ensure_ascii=False) if alerts else '판정 불가'}"
@@ -299,11 +307,13 @@ def stage_androidqf(r: Run, paths: dict[str, Path], opts: argparse.Namespace,
     # 1.8.4+: zip 하나로 저장된다 → 원본 zip은 따로 보존하고 풀어서 기존 무결성·분석 단계에 넘긴다
     archive = casemod.safe_join(r.case, "acquisition-archive")
     archive.mkdir(mode=0o700)
-    args = aqf.build_args(exe, archive, **target) + aqf.UNATTENDED
     if osplat.IS_WINDOWS:  # AndroidQF는 PATH의 adb.exe를 먼저 쓴다 → MFC와 같은 adb로 고정
         os.environ["PATH"] = str(paths["adb"].parent) + os.pathsep + os.environ.get("PATH", "")
-    res = aqf.run_unattended(args, r.case, log, opts.androidqf_timeout,
-                             lambda s: r.say(f"[AndroidQF] 수집 중 — {s // 60}분 {s % 60:02d}초 경과"))
+    with osplat.short_case(r.case, AQF_LONGEST_OUTPUT) as view:
+        r.views.append(view)
+        args = aqf.build_args(exe, view / archive.name, **target) + aqf.UNATTENDED
+        res = aqf.run_unattended(args, view, log, opts.androidqf_timeout,
+                                 lambda s: r.say(f"[AndroidQF] 수집 중 — {s // 60}분 {s % 60:02d}초 경과"))
     log_aqf(r, args, res)
     if not res.ok and not res.reason.startswith("exit code"):
         return res, "failed", {}
@@ -331,7 +341,7 @@ def missing_of(paths: dict[str, Path]) -> list[str]:
 def finish(r: Run, started: str, opts: argparse.Namespace) -> int:
     st = {k: v["status"] for k, v in r.stages.items()}
     critical = ["engines", "device", "androidqf", "integrity", "mvt", "integrity_after_mvt", "storage"]
-    if any(st.get(k) == "failed" for k in critical) or st.get("mvt") != "ok":
+    if any(st.get(k) == "failed" for k in critical) or st.get("mvt") not in ("ok", "warning"):
         overall, code = "failed", 2
     elif all(v in ("ok", "skipped") for v in st.values()):
         overall, code = "completed", 0
