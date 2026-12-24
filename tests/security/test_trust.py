@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from hacknyang import console, enginelock, trust, web
 
-linux_only = pytest.mark.skipif(WINDOWS, reason="trust verify는 Linux 전용(docs/windows/PORTING.md)")
+linux_only = pytest.mark.skipif(WINDOWS, reason="Linux 경로로 쓴 시험. Windows판은 test_trust_windows.py")
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT, TOKEN, BASE = 8765, "t" * 43, "http://127.0.0.1:8765"

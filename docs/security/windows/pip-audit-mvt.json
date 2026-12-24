@@ -1,0 +1,180 @@
+{
+ "dependencies": [
+  {
+   "name": "annotated-types",
+   "version": "0.8.0",
+   "vulns": []
+  },
+  {
+   "name": "appdirs",
+   "version": "1.4.4",
+   "vulns": []
+  },
+  {
+   "name": "betterproto2",
+   "version": "0.10.0",
+   "vulns": []
+  },
+  {
+   "name": "certifi",
+   "version": "2026.11.20",
+   "vulns": []
+  },
+  {
+   "name": "cffi",
+   "version": "2.1.1",
+   "vulns": []
+  },
+  {
+   "name": "charset-normalizer",
+   "version": "3.5.3",
+   "vulns": []
+  },
+  {
+   "name": "click",
+   "version": "8.4.2",
+   "vulns": []
+  },
+  {
+   "name": "colorama",
+   "version": "0.4.6",
+   "vulns": []
+  },
+  {
+   "name": "cryptography",
+   "version": "50.0.0",
+   "vulns": []
+  },
+  {
+   "name": "idna",
+   "version": "3.21",
+   "vulns": []
+  },
+  {
+   "name": "iphone-backup-decrypt",
+   "version": "0.10.0",
+   "vulns": []
+  },
+  {
+   "name": "markdown-it-py",
+   "version": "4.3.0",
+   "vulns": []
+  },
+  {
+   "name": "mdurl",
+   "version": "0.1.2",
+   "vulns": []
+  },
+  {
+   "name": "mvt",
+   "version": "2026.11.30",
+   "vulns": []
+  },
+  {
+   "name": "nskeyedunarchiver",
+   "version": "1.5.2",
+   "vulns": []
+  },
+  {
+   "name": "packaging",
+   "version": "26.3",
+   "vulns": []
+  },
+  {
+   "name": "pyahocorasick",
+   "version": "2.3.1",
+   "vulns": []
+  },
+  {
+   "name": "pycparser",
+   "version": "3.12",
+   "vulns": []
+  },
+  {
+   "name": "pycryptodome",
+   "version": "4.7.0",
+   "vulns": []
+  },
+  {
+   "name": "pydantic",
+   "version": "2.13.4",
+   "vulns": []
+  },
+  {
+   "name": "pydantic-core",
+   "version": "2.46.4",
+   "vulns": []
+  },
+  {
+   "name": "pydantic-settings",
+   "version": "2.15.0",
+   "vulns": []
+  },
+  {
+   "name": "pygments",
+   "version": "2.21.0",
+   "vulns": []
+  },
+  {
+   "name": "python-dateutil",
+   "version": "2.9.0.post0",
+   "vulns": []
+  },
+  {
+   "name": "python-dotenv",
+   "version": "1.2.4",
+   "vulns": []
+  },
+  {
+   "name": "pyyaml",
+   "version": "6.0.4",
+   "vulns": []
+  },
+  {
+   "name": "requests",
+   "version": "2.34.2",
+   "vulns": []
+  },
+  {
+   "name": "rich",
+   "version": "15.0.0",
+   "vulns": []
+  },
+  {
+   "name": "simplejson",
+   "version": "4.1.1",
+   "vulns": []
+  },
+  {
+   "name": "six",
+   "version": "1.17.0",
+   "vulns": []
+  },
+  {
+   "name": "tld",
+   "version": "0.13.2",
+   "vulns": []
+  },
+  {
+   "name": "typing-extensions",
+   "version": "4.16.0",
+   "vulns": []
+  },
+  {
+   "name": "typing-inspection",
+   "version": "0.4.5",
+   "vulns": []
+  },
+  {
+   "name": "tzdata",
+   "version": "2026.3",
+   "vulns": []
+  },
+  {
+   "name": "urllib3",
+   "version": "2.8.0",
+   "vulns": []
+  }
+ ],
+ "fixes": []
+}

@@ -1,0 +1,87 @@
+{
+ "overall": "completed",
+ "stages": {
+  "device": "skipped",
+  "adb": "ok",
+  "androidqf": "ok",
+  "integrity": "ok",
+  "mvt": "ok",
+  "integrity_after_mvt": "ok"
+ },
+ "alerts": {
+  "total": 0,
+  "by_level": {},
+  "ioc_matches": 0
+ },
+ "counts": {
+  "특이사항 없음": 4,
+  "수동 확인 필요": 6,
+  "검사 미지원": 2,
+  "검사 실패": 2
+ },
+ "findings": [
+  [
+   "APP-LIST",
+   "특이사항 없음"
+  ],
+  [
+   "INT-OK",
+   "특이사항 없음"
+  ],
+  [
+   "IOC-NONE",
+   "특이사항 없음"
+  ],
+  [
+   "MAN-CERT",
+   "수동 확인 필요"
+  ],
+  [
+   "MAN-KAKAO",
+   "수동 확인 필요"
+  ],
+  [
+   "MAN-PLAY-PROTECT",
+   "수동 확인 필요"
+  ],
+  [
+   "MAN-SPECIAL-ACCESS",
+   "수동 확인 필요"
+  ],
+  [
+   "MAN-VPN",
+   "수동 확인 필요"
+  ],
+  [
+   "MAN-WHATSAPP",
+   "수동 확인 필요"
+  ],
+  [
+   "SET-DEV-OPTIONS",
+   "검사 실패"
+  ],
+  [
+   "SET-USB-DEBUG",
+   "검사 실패"
+  ],
+  [
+   "STAGE-dry-run",
+   "검사 미지원"
+  ],
+  [
+   "SYS-PATCH",
+   "특이사항 없음"
+  ],
+  [
+   "UNSUP-BACKUP",
+   "검사 미지원"
+  ]
+ ],
+ "mvt_results": {
+  "aqf_get_prop.json": "90c68bbd4f470b63a6ad46acb21e5cc19fada4454cb62964138c5b101eed4728",
+  "aqf_log_timestamps.json": "5436917020ee66e1f13dd41d65d9feefa9dc83301818496044fcafd108cf3f96",
+  "aqf_packages.json": "607f833e1defb4472db41e4aa911911bd4aa90b2e8c68c685607846f0d0a51f9",
+  "aqf_processes.json": "41dcd6e89982b9d318b793b2773902418e69bbe65e9e0a0671c74146e62036b7",
+  "aqf_settings.json": "5f7a067e6d2be4ed40ca7e42c22163a3ca3d757800bacf4d4a4d6ed9ebf751fd"
+ }
+}

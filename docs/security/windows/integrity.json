@@ -1,0 +1,10 @@
+{
+ "data": "synthetic",
+ "files": 12,
+ "hashes_csv": {
+  "match": 9,
+  "mismatch": 0
+ },
+ "after_mvt_mismatch": 0,
+ "one_byte_change_detected": true
+}

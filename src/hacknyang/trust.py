@@ -33,8 +33,9 @@ import yaml
 from . import osplat
 
 REPO = Path(__file__).resolve().parents[2]  # shortcut: 저장소 루트 직접 참조(개발 도구), 패키지 배포 시 제외
-TRUST_PATH = REPO / "docs" / "security" / "trust.yaml"
-EVIDENCE_DIR = REPO / "docs" / "security" / "evidence"
+# Windows판은 할 수 있는 검사와 결과가 달라 기록을 따로 둔다(Linux 기록을 Windows 결과처럼 보여 주지 않는다)
+TRUST_PATH = REPO / "docs" / "security" / ("trust.windows.yaml" if osplat.IS_WINDOWS else "trust.yaml")
+EVIDENCE_DIR = REPO / "docs" / "security" / ("windows" if osplat.IS_WINDOWS else "evidence")
 RAW_ROOT = osplat.data_root() / "security"
 TOOLS = osplat.data_root() / "tools"
 VENV_BIN = Path(sys.executable).parent
@@ -72,6 +73,15 @@ CHECKS = [
      "iso27037": "5.4.5 보존", "nist": "4.4 포장·운송·보관(접근 통제)"},
 ]
 CHECK_IDS = [c["id"] for c in CHECKS]
+# Windows판이 할 수 없는 검사와 이유. 화면에 '지원하지 않음'으로 나오고 통과로 세지 않는다
+UNSUPPORTED = {
+    "dast": "Windows판은 지원하지 않습니다. ZAP 공격 검사는 같은 웹 화면 코드로 Linux판에서 합니다(Windows에만 있는 화면은 아직 받지 않음).",
+    "network": "Windows판은 지원하지 않습니다. 패킷을 잡으려면 드라이버 설치와 관리자 권한이 필요합니다.",
+    "behavior": "Windows판은 지원하지 않습니다. strace는 Linux 전용이고, 비슷한 Windows 도구는 관리자 권한이 필요합니다.",
+}
+WINDOWS_TOOLS = {"malware": "Microsoft Defender", "integrity": "SHA-256 + hashes.csv(합성 자료)", "access": "pytest + netstat + 폴더 권한(ACL)"}
+if osplat.IS_WINDOWS:
+    CHECKS = [{**c, "tool": WINDOWS_TOOLS.get(c["id"], c["tool"])} for c in CHECKS]
 DETECTION = [  # 탐지 실증(단계 5) 결과. 근거: docs/security/verification.md E절
     {"id": "TC-DET-01", "name": "기준 상태", "avd": "PASS", "device": "대기"},
     {"id": "TC-DET-02", "name": "신규 앱 탐지", "avd": "대기", "device": "대기"},
@@ -85,6 +95,11 @@ LIMITS = [
     " (ISO/IEC 27037은 공개 미리보기의 목차까지만), 근거는 docs/security/standards-mapping.md에 있습니다.",
     "검사 결과는 감염되지 않았음을 보증하지 않습니다(IOC에 없는 위협은 찾지 못할 수 있음).",
 ]
+if osplat.IS_WINDOWS:
+    DETECTION = [{**d, "avd": "시험 안 함"} for d in DETECTION]
+    LIMITS = ["실제 휴대폰에서는 아직 확인하지 않았습니다. 결과는 합성 자료 기준입니다.",
+              "Windows판은 웹 공격 검사, 패킷 측정, 프로세스 추적을 지원하지 않습니다. Linux판 기록은 저장소의 docs/security/trust.yaml에 있습니다.",
+              *LIMITS[1:]]
 
 
 # ---------------------------------------------------------------- 가리기
@@ -99,6 +114,8 @@ def _private(ip: str) -> bool:
 
 IP_RE = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])")
 MAC_RE = re.compile(r"\b[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}\b")
+WIN_HOME_RE = re.compile(r"""(?:\b[A-Za-z]:|/[a-z])(\\\\|\\|/)Users\1[^\\/"'\s;,)]+""")  # JSON 안의 겹친 역슬래시까지
+SID_RE = re.compile(r"S-1-5-21(?:-\d+){3,}")  # Windows 계정 번호
 
 
 class Masker:
@@ -120,6 +137,7 @@ class Masker:
             s = s.replace(x, "<token>")
         s = s.replace(str(Path.home()), "~")
         s = re.sub(r"/home/[^/\s\"',;)]+", "~", s)
+        s = SID_RE.sub("<sid>", WIN_HOME_RE.sub("~", s))
         s = IP_RE.sub(self._ip, s)
         s = MAC_RE.sub("<mac>", s)
         for word, tag in ((self.host, "<host>"), (self.user, "<user>")):
@@ -132,8 +150,10 @@ def leaks(s: str, names: bool = True) -> list[str]:
     """가려지지 않은 값 종류. 비어 있어야 공개(화면·저장소)할 수 있다. names=False면 이 PC의 계정·호스트 이름은 보지 않는다."""
     out = []
     s = s.replace("<user>", "").replace("<host>", "")  # Masker가 넣은 표시. 계정 이름이 'user'면 노출로 잘못 걸린다
-    if "/home/" in s or str(Path.home()) in s:
+    if "/home/" in s or str(Path.home()) in s or WIN_HOME_RE.search(s):
         out.append("홈 경로")
+    if SID_RE.search(s):
+        out.append("계정 SID")
     if any(_private(m.group(1)) for m in IP_RE.finditer(s)):
         out.append("사설 IP")
     if MAC_RE.search(s):
@@ -172,11 +192,11 @@ class Ctx:
         """원본은 raw에, 가린 사본은 증거 폴더에. 가린 뒤에도 값이 남으면 공개하지 않는다."""
         if not EVIDENCE_RE.fullmatch(name):
             raise ValueError(f"증거 파일 이름 형식 아님: {name}")
-        (self.raw / name).write_text(text, "utf-8")
+        (self.raw / name).write_text(text, "utf-8", newline="\n")
         masked = self.mask(text)
         if leaks(masked):
             raise RuntimeError(f"{name}: 가리지 못한 값 {leaks(masked)}")
-        (EVIDENCE_DIR / name).write_text(masked, "utf-8")
+        (EVIDENCE_DIR / name).write_text(masked, "utf-8", newline="\n")  # Git이 줄 끝을 바꾸면 해시가 달라진다
         self.evidence.setdefault(check, []).append(name)
 
 
@@ -197,7 +217,7 @@ def c_sast(cx: Ctx) -> dict:
     r = run([str(VENV_BIN / "bandit"), "-r", "src", "-f", "json", "-o", str(out), "-q"], 600, cwd=REPO)
     if not out.is_file():
         return blocked(ver, f"Bandit 실행 실패(rc {r.returncode})")
-    d = json.loads(out.read_text())
+    d = json.loads(out.read_text("utf-8"))
     sev = {k: sum(1 for i in d["results"] if i["issue_severity"] == k) for k in ("HIGH", "MEDIUM", "LOW")}
     ids = sorted({i["test_id"] for i in d["results"] if i["issue_severity"] == "LOW"})
     cx.save("sast", "bandit.json", json.dumps(d, ensure_ascii=False, indent=1))
@@ -219,7 +239,7 @@ def c_sca(cx: Ctx) -> dict:
              "-f", "json", "-o", str(out)], 600)
     if not out.is_file():
         return blocked(ver, f"pip-audit 실행 실패(rc {r.returncode}, 네트워크 필요)")
-    d = json.loads(out.read_text())
+    d = json.loads(out.read_text("utf-8"))
     deps = d.get("dependencies", [])
     vulns = sum(len(x.get("vulns", [])) for x in deps)
     skipped = sum(1 for x in deps if x.get("skip_reason"))
@@ -241,7 +261,7 @@ def c_secret(cx: Ctx) -> dict:
         run([exe, mode, "--redact", "--no-banner", "-f", "json", "-r", str(out), str(REPO)], 600)
         if not out.is_file():
             return blocked(ver, f"gitleaks {mode} 실행 실패")
-        d = json.loads(out.read_text() or "[]")
+        d = json.loads(out.read_text("utf-8") or "[]")
         counts[mode] = len(d)
         cx.save("secret", f"gitleaks-{mode}.json", json.dumps(d, ensure_ascii=False, indent=1))
     files = run(["git", "ls-files"], 60, cwd=REPO).stdout.splitlines()
@@ -276,7 +296,8 @@ def _junit(path: Path) -> dict:
     return a
 
 
-SELF_TEST = "tests/security/test_trust.py::test_repo_trust_yaml_is_generated_and_untampered"
+SELF_TESTS = ("tests/security/test_trust.py::test_repo_trust_yaml_is_generated_and_untampered",
+              "tests/security/test_trust_windows.py::test_repo_record_exists_and_every_result_is_explained")
 
 
 def _pytest(cx: Ctx, name: str, extra: list[str]) -> dict | None:
@@ -288,7 +309,7 @@ def _pytest(cx: Ctx, name: str, extra: list[str]) -> dict | None:
 def c_input(cx: Ctx) -> dict:
     ver = first_line([str(VENV_BIN / "pytest"), "--version"])
     # 저장소 trust.yaml 검사는 이 명령이 만드는 결과물을 보므로 제외(순환)
-    a = _pytest(cx, "pytest-out.xml", ["--deselect", SELF_TEST])
+    a = _pytest(cx, "pytest-out.xml", [x for t in SELF_TESTS for x in ("--deselect", t)])
     if a is None:
         return blocked(ver, "pytest 실행 실패")
     cx.save("input", "pytest.xml", (cx.raw / "pytest-out.xml").read_text("utf-8"))
@@ -321,7 +342,10 @@ def dashboard(cases_root: Path):
             time.sleep(0.2)
         yield port, token
     finally:
-        os.killpg(p.pid, signal.SIGTERM)
+        if osplat.IS_WINDOWS:
+            p.terminate()
+        else:
+            os.killpg(p.pid, signal.SIGTERM)
         p.wait(10)
 
 
@@ -381,7 +405,7 @@ def c_dast(cx: Ctx) -> dict:
     out = cx.raw / "zap-out.json"
     if not out.is_file():
         return blocked(ver, f"ZAP 실행 실패(rc {r.returncode})")
-    d = json.loads(out.read_text())
+    d = json.loads(out.read_text("utf-8"))
     alerts = [a for s in d.get("site", []) for a in s.get("alerts", [])]
     risk = {k: sum(1 for a in alerts if a.get("riskcode") == c) for k, c in
             (("high", "3"), ("medium", "2"), ("low", "1"), ("info", "0"))}
@@ -673,8 +697,165 @@ def c_integrity(cx: Ctx) -> dict:
                   files=i.get("files"))
 
 
+# ---------------------------------------------------------------- Windows판 검사
+
+POWERSHELL = str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe")
+SDDL_OK = {"OW", "SY", "BA", "CO"}  # 소유자, SYSTEM, 관리자, 만든 사람
+
+
+def _powershell(script: str, path: Path | None = None) -> str:
+    """고정 스크립트만 실행한다. 경로는 명령에 섞지 않고 환경변수로 넘긴다."""
+    env = {**os.environ, "HN_PATH": str(path or "")}
+    r = run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + script],
+            300, env=env, encoding="utf-8")
+    return r.stdout if r.returncode == 0 else ""
+
+
+def other_readers(sddl: str) -> list[str]:
+    """권한 목록(SDDL)에서 본인·SYSTEM·관리자가 아닌데 허용된 대상."""
+    m = re.match(r"O:(S-[\d-]+|[A-Z]{2})", sddl)
+    if "D:" not in sddl or "NO_ACCESS_CONTROL" in sddl:
+        return ["모두(권한 목록 없음)"]
+    allowed = SDDL_OK | ({m.group(1)} if m else set())
+    return [w for kind, w in re.findall(r"\(([A-Z]+);[^;]*;[^;]*;[^;]*;[^;]*;([^);]+)", sddl.split("D:", 1)[1]) if kind == "A" and w not in allowed]
+
+
+def folder_readers(folder: Path) -> dict[str, int]:
+    """폴더와 그 안의 모든 파일에서 남이 볼 수 있는 항목 수. 비어 있으면 본인만 볼 수 있다."""
+    out: dict[str, int] = {}
+    text = _powershell("$p=$env:HN_PATH; @(Get-Item -LiteralPath $p -Force) + @(Get-ChildItem -LiteralPath $p -Recurse -Force) | "
+                       "ForEach-Object { (Get-Acl -LiteralPath $_.FullName).Sddl -replace '\\s','' }", folder)
+    lines = text.split()
+    if len(lines) != 1 + sum(1 for _ in folder.rglob("*")):
+        raise RuntimeError("폴더 권한을 모두 읽지 못함")
+    for ln in lines:
+        for w in other_readers(ln):
+            out[w] = out.get(w, 0) + 1
+    return out
+
+
+def _engine_targets() -> tuple[dict[str, Path], list[str]]:
+    """있는 엔진의 검사 위치와 없는 엔진 이름."""
+    from . import engines
+    p = engines.engine_paths()
+    env = osplat.mvt_site_packages(p["mvt-android"])
+    want = {"ADB": p["adb"].parent if p["adb"].is_file() else None, "AndroidQF": p["androidqf"] if p["androidqf"].is_file() else None,
+            "MVT": env[0] if env else None}
+    return {k: v for k, v in want.items() if v}, [k for k, v in want.items() if not v]
+
+
+def _defender() -> dict:
+    text = _powershell("Get-MpComputerStatus | Select-Object AntivirusEnabled,AMProductVersion,AntivirusSignatureVersion,"
+                       "@{n='Updated';e={$_.AntivirusSignatureLastUpdated.ToString('yyyy-MM-dd')}} | ConvertTo-Json")
+    d = json.loads(text) if text.strip() else {}
+    base = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "Microsoft" / "Windows Defender" / "Platform"
+    exe = max(base.glob("*/MpCmdRun.exe"), key=lambda p: p.stat().st_mtime, default=None) or \
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Windows Defender" / "MpCmdRun.exe"
+    return {"on": bool(d.get("AntivirusEnabled")) and exe.is_file(), "exe": str(exe), "engine": d.get("AMProductVersion"),
+            "signatures": d.get("AntivirusSignatureVersion"), "updated": d.get("Updated")}
+
+
+def w_malware(cx: Ctx) -> dict:
+    """엔진 폴더만 Defender로 검사. -DisableRemediation: 찾아도 지우지 않고 알리기만 한다."""
+    targets, missing = _engine_targets()
+    if not targets:
+        return blocked(None, "이 PC에 검사할 엔진이 없습니다")
+    d = _defender()
+    if not d["on"]:
+        return blocked(None, "Microsoft Defender가 꺼져 있거나 다른 백신을 쓰는 PC입니다")
+    ver, rows, files = f"Defender {d['engine']}, 정의 {d['signatures']}({d['updated']})", [], 0
+    for name, path in targets.items():
+        rc = run([d["exe"], "-Scan", "-ScanType", "3", "-File", str(path), "-DisableRemediation"], 3600).returncode
+        n = sum(1 for p in path.rglob("*") if p.is_file()) if path.is_dir() else 1
+        files += n
+        rows.append({"engine": name, "files": n, "exit_code": rc})
+    cx.save("malware", "defender.json", json.dumps({"version": ver, "scans": rows, "not_installed": missing}, ensure_ascii=False, indent=1))
+    skipped = f" 이 PC에 없어 검사하지 못한 엔진: {', '.join(missing)}." if missing else ""
+    if any(r["exit_code"] not in (0, 2) for r in rows):
+        return blocked(ver, "Defender 검사가 끝나지 않았습니다." + skipped)
+    bad = [r["engine"] for r in rows if r["exit_code"]]  # 2: 위협이 있거나 검사 오류. 어느 쪽이든 깨끗하다고 하지 않는다
+    return result(ver, not bad, f"엔진 파일 {files}개({', '.join(targets)}): " + (f"확인 필요 {', '.join(bad)}." if bad else "위협 없음.") + skipped,
+                  files=files, infected=len(bad))
+
+
+def tamper_is_caught(acq: Path, manifest: Path) -> bool:
+    """수집물 사본의 한 파일에 한 글자를 더하면 그 파일만 불일치로 나오는지. 원본은 건드리지 않는다."""
+    from . import case as casemod
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        copy = Path(td) / "a"
+        shutil.copytree(acq, copy, copy_function=shutil.copyfile)
+        rel = manifest.read_text("utf-8").splitlines()[0].partition("  ")[2]
+        with (copy / rel).open("ab") as f:
+            f.write(b"x")
+        return casemod.verify_manifest(copy, manifest) == [rel]
+
+
+def w_integrity(cx: Ctx) -> dict:
+    root = _synthetic_root(cx.raw)
+    case = next((p for p in sorted(root.iterdir()) if (p / "summary.json").is_file()), None) if root.is_dir() else None
+    if case is None:
+        return blocked(None, "합성 자료 검사를 실행하지 못함")
+    st = json.loads((case / "summary.json").read_text("utf-8")).get("stages", {})
+    i, after = st.get("integrity") or {}, st.get("integrity_after_mvt") or {}
+    ver = "MVT " + str(((st.get("engines") or {}).get("versions") or {}).get("mvt") or "없음")
+    if (st.get("mvt") or {}).get("status") != "ok":
+        return blocked(ver, "MVT가 없거나 실패해, 분석 뒤에도 원본이 그대로인지 확인하지 못함")
+    manifest = case / "integrity" / "acquisition.sha256"
+    acq = next((p for p in (case / "acquisition", *sorted((case / "acquisition").glob("*"))) if (p / "hashes.csv").is_file()), case / "acquisition")
+    caught, h = tamper_is_caught(acq, manifest), i.get("hashes_csv") or {}
+    cx.save("integrity", "integrity.json", json.dumps({
+        "data": "synthetic", "files": i.get("files"), "hashes_csv": {k: h.get(k) for k in ("match", "mismatch")},
+        "after_mvt_mismatch": after.get("mismatch"), "one_byte_change_detected": caught}, ensure_ascii=False, indent=1))
+    ok = i.get("status") == "ok" and h.get("mismatch") == 0 and after.get("status") == "ok" and after.get("mismatch") == 0 and caught
+    return result(ver, ok, f"합성 수집물 {i.get('files')}개 SHA-256 고정, hashes.csv 일치 {h.get('match')}/불일치 {h.get('mismatch')}, MVT 뒤 불일치 "
+                  f"{after.get('mismatch')}, 한 글자 바꾼 사본 {'찾아냄' if caught else '찾지 못함'}. 실제 휴대폰 자료로는 확인하지 않음", files=i.get("files"))
+
+
+def w_access(cx: Ctx) -> dict:
+    ver = first_line([str(VENV_BIN / "pytest"), "--version"])
+    a = _pytest(cx, "pytest-access-out.xml", ["tests/security", "tests/test_web.py", "tests/test_winapp.py", "-k",
+                                              "token or host or origin or csrf or traversal or get_does_not or listen"])
+    if a is None:
+        return blocked(ver, "pytest 실행 실패")
+    cx.save("access", "pytest-access.xml", (cx.raw / "pytest-access-out.xml").read_text("utf-8"))
+    root = _synthetic_root(cx.raw)
+    with dashboard(root) as (port, token):
+        cx.mask.secrets.append(token or "")
+        net = run([str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "netstat.exe"), "-ano", "-p", "TCP"], 60).stdout
+    mine = [" ".join(ln.split()[:4]) for ln in net.splitlines() if re.search(rf":{port}\s", ln) and ln.split()[2].endswith(":0")]
+    local_only = bool(mine) and all(ln.split()[1] == f"127.0.0.1:{port}" for ln in mine)
+    case = next((p for p in sorted(root.iterdir()) if (p / "summary.json").is_file()), None) if root.is_dir() else None
+    if case is None:
+        return blocked(ver, "권한을 확인할 합성 케이스를 만들지 못함")
+    others = folder_readers(case)
+    cx.save("access", "windows-access.json", json.dumps({"listening": mine, "case_other_readers": others}, ensure_ascii=False, indent=1))
+    ok = a["failures"] == 0 and a["errors"] == 0 and local_only and not others
+    return result(ver, ok, f"토큰·Host·Origin·CSRF·경로 이탈 테스트 {a['passed']}개 통과, 대시보드 {'127.0.0.1만' if local_only else '127.0.0.1 외 주소'} 수신, "
+                  f"합성 케이스를 볼 수 있는 다른 계정 {sum(others.values())}개", passed=a["passed"], local_only=local_only, open_bits=sum(others.values()))
+
+
+def w_sca(cx: Ctx) -> dict:
+    """MFC 의존성에 더해, 엔진 화면이 설치하라고 안내하는 MVT 목록도 본다."""
+    r = c_sca(cx)
+    out = cx.raw / "pip-audit-mvt-out.json"
+    run([str(VENV_BIN / "pip-audit"), "-r", str(REPO / "engines.windows.mvt-requirements.txt"), "--no-deps", "--disable-pip", "--progress-spinner", "off",
+         "-f", "json", "-o", str(out)], 600)
+    if r["status"] == "BLOCKED" or not out.is_file():
+        return blocked(r["version"], "pip-audit 실행 실패(네트워크 필요)")
+    d = json.loads(out.read_text("utf-8"))
+    deps = d.get("dependencies", [])
+    vulns, skipped = sum(len(x.get("vulns", [])) for x in deps), sum(1 for x in deps if x.get("skip_reason"))
+    cx.save("sca", "pip-audit-mvt.json", json.dumps(d, ensure_ascii=False, indent=1))
+    return result(r["version"], r["ok"] and vulns == 0 and skipped == 0,
+                  f"MFC {r['result']}. MVT 설치 목록 {len(deps)}개 중 알려진 취약점 {vulns}" + (f", 확인 못 함 {skipped}" if skipped else ""),
+                  **{**r["data"], "mvt_deps": len(deps), "mvt_vulns": vulns})
+
+
 RUNNERS = {"sast": c_sast, "sca": c_sca, "secret": c_secret, "dast": c_dast, "malware": c_malware,
            "behavior": c_behavior, "network": c_network, "integrity": c_integrity, "input": c_input, "access": c_access}
+if osplat.IS_WINDOWS:
+    RUNNERS |= {"malware": w_malware, "integrity": w_integrity, "access": w_access, "sca": w_sca}
+    RUNNERS |= {k: (lambda cx, why=why: result("해당 없음", False, why, status="N/A")) for k, why in UNSUPPORTED.items()}
 
 
 # ---------------------------------------------------------------- trust.yaml
@@ -701,13 +882,13 @@ def write(checks: list[dict], path: Path | None = None) -> None:
            "checks": checks, "digest": digest(checks), "detection": DETECTION, "limits": LIMITS}
     head = ("# 자동 생성: hacknyang trust verify. 손으로 고치지 않는다(digest가 checks와 맞지 않으면 테스트 실패).\n"
             "# 원본 출력: ~/HackNyangLab/security/trust-<UTC>/, 가린 증거: docs/security/evidence/\n")
-    (path or TRUST_PATH).write_text(head + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False, width=200), "utf-8")
+    if osplat.IS_WINDOWS:
+        head = ("# 자동 생성: Windows에서 실행한 hacknyang trust verify. 손으로 고치지 않는다(digest가 checks와 맞지 않으면 테스트 실패).\n"
+                "# 원본 출력은 만든 PC에만 있고, 가린 증거는 docs/security/windows/에 있다. Linux판 기록은 trust.yaml.\n")
+    (path or TRUST_PATH).write_text(head + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False, width=200), "utf-8", newline="\n")
 
 
 def cmd_verify(cases_root: Path | None, connect: str | None, only: list[str] | None = None) -> int:
-    if osplat.IS_WINDOWS:  # strace·TShark·clamscan·ZAP 기반이라 Windows용 대응 도구는 아직 없다(docs/windows/PORTING.md)
-        print("Trust Center 검사 10종은 현재 Linux 전용입니다. Windows에서는 지원하지 않습니다.")
-        return 2
     only = only or CHECK_IDS
     raw = RAW_ROOT / ("trust-" + datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2))
     raw.mkdir(mode=0o700, parents=True)
@@ -738,7 +919,8 @@ def cmd_verify(cases_root: Path | None, connect: str | None, only: list[str] | N
         out.append(row)
     out.sort(key=lambda c: CHECK_IDS.index(c["id"]))
     write(out)
-    print(f"trust.yaml 갱신 ({sum(c['ok'] for c in out)}/{len(out)} 통과). 원본: {cx.mask(str(raw))}")
+    out = [c for c in out if c["status"] != "N/A"]
+    print(f"{TRUST_PATH.name} 갱신 ({sum(c['ok'] for c in out)}/{len(out)} 통과). 원본: {cx.mask(str(raw))}")
     return 0 if all(c["ok"] for c in out) else 1
 
 

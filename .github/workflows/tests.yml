@@ -28,6 +28,27 @@ jobs:
       - run: uv sync --frozen
       - run: uv run --frozen pytest -q -rs
 
+  mvt-synthetic:
+    # 같은 합성 자료를 진짜 MVT로 분석해 같은 기록과 비교한다. 둘 다 통과하면 Linux와 Windows의 결과가 같다
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install uv
+      - run: uv sync --frozen
+      - run: uv run --frozen python scripts/compare_synthetic.py --install .mvt-venv
+
   windows-installer:
     # 설치 파일을 만들고, 깨끗한 Windows에서 설치 → 켜기 → 업데이트 → 제거까지 해 본다
     runs-on: windows-latest

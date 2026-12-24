@@ -28,3 +28,4 @@ dist/
 
 # 이 PC 전용 값(실제 IP 등) — Claude Code가 자동으로 읽는 로컬 지침
 CLAUDE.local.md
+.mvt-venv*
