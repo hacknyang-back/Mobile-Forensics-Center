@@ -12,10 +12,11 @@ from pathlib import Path
 
 import yaml
 
-from . import enginelock, engines
+from . import enginelock, engines, osplat
 from . import trust as trustmod
 from .analyze import RULES_PATH
 from .models import STATUSES
+from . import winsetup
 
 TEST_IOC_PREFIX = "hacknyang-test-"
 AUDIT_NAME = "audit.jsonl"
@@ -45,7 +46,8 @@ def devices(connect: str | None, props: bool = False) -> dict:
         engines.adb_connect(exe, connect)
     cmd, devs = adb_devices_long(exe)
     if not cmd.ok:
-        return {"ok": False, "text": "ADB 조회 실패", "devices": [], "target": None}
+        gone = osplat.IS_WINDOWS and not osplat.is_runnable(exe)
+        return {"ok": False, "text": "ADB가 없습니다" if gone else "ADB 조회 실패", "devices": [], "target": None, **_hint(gone)}
     serials = [d["serial"] for d in devs]
     for d in devs:
         if props and d["state"] == "device":
@@ -64,7 +66,13 @@ def devices(connect: str | None, props: bool = False) -> dict:
         text = (f"검사 가능한 기기 {len(ready)}대" + (f", 기타 상태: {', '.join(others)}" if others else "")
                 + " — 기기 1대를 연결하고 USB 디버깅을 승인하세요")
     return {"ok": len(ready) == 1, "text": text, "devices": devs,
-            "target": ready[0]["transport"] if len(ready) == 1 else None}
+            "target": ready[0]["transport"] if len(ready) == 1 else None, **({} if ready else _hint())}
+
+
+def _hint(adb_missing: bool = False) -> dict:
+    """Windows에서 휴대폰이 안 보일 때만 붙는 도움말(다른 프로그램의 adb, 엔진 준비)."""
+    text = winsetup.device_hint(adb_missing) if osplat.IS_WINDOWS else None
+    return {"hint": text} if text else {}
 
 
 # ---------------------------------------------------------------- 검사 기록·개요
@@ -174,7 +182,8 @@ def engine_status() -> dict:
                      "packages": len(inst[k].get("packages") or {}),
                      "wheels": sum(1 for v in pk.values() if v.get("wheel_sha256"))})
     return {"rows": rows, "verified": chk["verified"], "unverified": chk["unverified"],
-            "verified_at": chk["lock_verified_at"], "evidence": str(lock.get("evidence", ""))}
+            "verified_at": chk["lock_verified_at"], "evidence": str(lock.get("evidence", "")),
+            "setup": winsetup.readiness(inst, lock) if osplat.IS_WINDOWS else None}
 
 
 def trust() -> dict:

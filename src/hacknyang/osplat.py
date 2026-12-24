@@ -47,6 +47,8 @@ def configure_environment() -> None:
         # Python은 TMPDIR를 TEMP보다 먼저 쓴다. 다른 프로그램이 모두가 읽는 공용 폴더로 바꿔 둔 PC가 있었다
         # → 엔진 출력(앱 목록 등)이 그리로 가지 않게 Windows 표준인 TEMP(사용자 전용)만 쓴다
         os.environ.pop("TMPDIR", None)
+        # Windows는 실행 파일을 PATH보다 현재 폴더에서 먼저 찾는다 → 내려받기 폴더의 가짜 파일이 실행되지 않게 끈다
+        os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 
 # ---------------------------------------------------------------- 경로
@@ -62,7 +64,7 @@ def data_root() -> Path:
 
 def long_path(p: Path) -> Path:
     """260자가 넘어도 읽고 쓸 수 있는 형태(Windows의 '\\\\?\\' 접두어). 여러 번 불러도 같다. Linux는 그대로."""
-    if not IS_WINDOWS or str(p).startswith(_LONG):
+    if os.name != "nt" or str(p).startswith(_LONG):
         return p
     s = os.path.abspath(p)
     return Path(_LONG_UNC + s[2:] if s.startswith("\\\\") else _LONG + s)
@@ -82,7 +84,7 @@ def short_case(case: Path, longest: int) -> Iterator[Path]:
 
     Linux와 짧은 경로는 있는 그대로. Windows에서 길면 짧은 연결 폴더(junction, 관리자 권한 불필요)를 잠시 만든다.
     자료를 복사하지 않으므로 증거가 다른 곳에 남지 않고, 끝나면 연결만 지운다. 그래도 길면 OSError."""
-    if not IS_WINDOWS:
+    if os.name != "nt":
         yield case
         return
     plain = plain_path(case)
@@ -209,4 +211,7 @@ def kill_tree(proc: subprocess.Popen) -> None:
 
 
 def which_mvt() -> Path:
+    own = data_root() / "tools" / "mvt" / "Scripts" / "mvt-android.exe"  # Windows 엔진 화면이 안내하는 설치 위치
+    if IS_WINDOWS and own.is_file():
+        return own
     return Path(shutil.which("mvt-android") or Path.home() / ".local" / "bin" / exe_name("mvt-android"))

@@ -1,0 +1,18 @@
+# Windows 엔진을 공식 배포처에서 받아 적은 기록. 엔진 화면이 "공식 파일과 같은지" 알려 줄 때 쓴다.
+# "검증됨"이라는 뜻이 아니다. 검증(회귀 시험)은 engines.windows.lock에만 적히고, 지금은 비어 있다.
+checked_at: '2026-12-25'
+adb:
+  version: 37.0.3-16887417
+  page: https://developer.android.com/tools/releases/platform-tools
+  url: https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip
+  zip_sha256: 89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d  # Google 저장소 목록의 SHA-1과도 대조함
+  sha256: bae5ce98846b19caa74a34900850caa8b21d01976932b2ad83baeb5de5651aee  # zip 안의 adb.exe
+androidqf:
+  version: null  # Windows에서 쓸 수 있는 정식판이 아직 없다
+  minimum: 1.8.4
+  latest_release: 1.8.3
+  page: https://github.com/mvt-project/androidqf/releases
+mvt:
+  version: 2026.11.30
+  page: https://pypi.org/project/mvt/2026.11.30/
+  requirements: engines.windows.mvt-requirements.txt

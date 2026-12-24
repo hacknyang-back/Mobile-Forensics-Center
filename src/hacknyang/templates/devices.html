@@ -6,6 +6,7 @@
 {% call U.head("기기", "이 컴퓨터의 ADB가 보고한 연결을 그대로 보여 줍니다.") %}{% if device.ok %}<a class="btn" href="/new">{{ U.icon("radar") }}새 검사</a>{% endif %}{% endcall %}
 <section class="card">
   <p>{{ U.state(device.ok, device.text) }}</p>
+  {% if device.hint %}<p>{{ U.state(none, device.hint) }}</p>{% endif %}
   {% if device.devices %}
   <div class="scroll"><table class="stack">
     <thead><tr><th>기기(시리얼 가림)</th><th>연결 방식</th><th>상태</th><th>제조사</th><th>모델</th><th>Android</th><th>보안 패치</th></tr></thead>

@@ -26,6 +26,7 @@ from . import case as casemod
 from . import compare as comparemod
 from . import engines, osplat
 from . import trust as trustmod
+from . import winsetup
 from .models import STATUSES, Normalized
 from .scan import CONSENT_TEXT
 
@@ -261,7 +262,16 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
 
     @app.get("/engines")
     def engines_page():
-        return nav_page("engines.html", "engines", eng=engine_cache.get())
+        return nav_page("engines.html", "engines", eng=engine_cache.get(),
+                        other_adb=winsetup.other_adb() if osplat.IS_WINDOWS else None)
+
+    @app.post("/engines/refresh")
+    async def engines_refresh(request: Request):
+        """설치 직후 바로 다시 확인(평소에는 10분마다). 입력을 쓰지 않는다."""
+        if await form_of(request) is None:
+            return PlainTextResponse("bad csrf token", status_code=403)
+        engine_cache.value = None
+        return RedirectResponse("/engines", status_code=303)
 
     @app.get("/trust")
     def trust_page():
