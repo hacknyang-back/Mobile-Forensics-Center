@@ -1,8 +1,8 @@
-# 프로젝트 상태 — HackNyang MFC v0.2.0
+# 프로젝트 상태 — HackNyang MFC v0.2.1
 
 기준일 2026-12-25. 상세 근거: [보안 검증 결과표](docs/security/verification.md) · [검증 요약](docs/security/run-summary.md) · [엔진 버전](docs/versions.md) · [변경 이력](CHANGELOG.md)
 
-**요약:** v0.2.0에서 Windows판을 더했습니다. **실제 휴대폰에서는 아직 확인하지 않았습니다.** Linux판은 에뮬레이터(AVD)와 합성 자료로, Windows판은 합성 자료로만 확인했습니다. 실기기 미션 A~D는 테스트 기기를 확보할 때까지 보류합니다. 다음에 할 일은 [로드맵](ROADMAP.md), 휴대폰이 생기면 할 일은 [TO_VERIFY](docs/TO_VERIFY.md)에 있습니다.
+**요약:** v0.2.0에서 Windows판을 더했고, v0.2.1에서 Linux판의 거짓 안심 3가지를 고쳐 두 판이 같은 판정 코드를 씁니다. **실제 휴대폰에서는 아직 확인하지 않았습니다.** Linux판은 에뮬레이터(AVD)와 합성 자료로, Windows판은 합성 자료로만 확인했습니다. 실기기 미션 A~D는 테스트 기기를 확보할 때까지 보류합니다. 다음에 할 일은 [로드맵](ROADMAP.md), 휴대폰이 생기면 할 일은 [TO_VERIFY](docs/TO_VERIFY.md)에 있습니다.
 
 ## 0. Windows판 (v0.2.0)
 
@@ -33,12 +33,14 @@
 | 표준 매핑 정정 | OWASP ASVS 4.0.3·NIST SP 800-101 Rev.1 원문 대조, ISO/IEC 27037:2012 공개 목차 대조, 틀린 매핑 수정([근거](docs/security/standards-mapping.md)) | DOC-CONFIRMED (ISO 본문은 2장) |
 | UI 리디자인 | 9개 화면·보고서, 다크 모드, 420px 모바일, 글꼴·아이콘 내장. 기존 보안 테스트는 고치지 않고 통과. 전후 캡처 [`docs/ui/`](docs/ui/README.md) | VERIFIED (AVD 자료, 헤드리스 Firefox) |
 | v0.1.0 | 첫 버전 태그, wheel·sdist·SBOM·체크섬 빌드 스크립트. 표준 매핑 정정과 UI 리디자인은 태그 이후 변경([Unreleased](CHANGELOG.md)) | VERIFIED (AVD) + synthetic |
+| v0.2.1 | Linux판의 거짓 안심 3가지 수정, 두 판의 판정 코드 통합([기록](docs/devlog/v0.2.1-shared-verdict.md)) | VERIFIED (synthetic, Ubuntu와 Windows) |
 
 ## 2. 남은 일 (실기기 없이 가능)
 
 | 항목 | 상태 | 남은 것 |
 |---|---|---|
 | TC-DET-02 신규 앱 / 03 권한 변경 (AVD) | **대기** — 합성 자료로만 PASS. 지금까지의 AVD 검사는 모두 사용자 앱 0개라 근거가 되지 않음 | AVD에서 앱 설치·접근성 켜기/끄기(사용자 조작) 후 비교 |
+| v0.2.1로 AVD 재검사 | **대기** | 판정이 엄격해져, MVT가 모듈 오류를 남기면 예전의 "완료"가 "일부 실패"로 나올 수 있음 |
 | Platform-Tools 37.0.4 | 공개 확인(`engines check`) | 공식 배포본 설치 → `engines verify` (현재 37.0.3 유지) |
 | ISO/IEC 27037:2012 본문 대조 | 공개 목차로 번호·제목만 확인 | 5장 이후 본문(유료) 대조 |
 

@@ -223,7 +223,7 @@ def _run_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) -> Non
         alerts = engines.mvt_alerts(out) if cmd.ok else None
         status = "ok" if cmd.ok and alerts is not None else "failed"
         extra = {}
-        if status == "ok" and osplat.IS_WINDOWS and (bad_modules := engines.mvt_failed_modules(out)):
+        if status == "ok" and (bad_modules := engines.mvt_failed_modules(out)):
             status, extra = "warning", {"failed": bad_modules}  # 종료 코드는 0이어도 일부 모듈이 읽지 못했다
         r.stage("mvt", status, rc=cmd.rc, timed_out=cmd.timed_out, duration_s=cmd.duration_s,
                 alerts=alerts, reason=None if status != "failed" else

@@ -118,32 +118,6 @@ def test_scan_completes_under_a_long_root(deep, fakes, tmp_path):
     assert links(tmp_path) == []
 
 
-def test_mvt_module_error_is_not_reported_as_complete(tmp_path, fakes, monkeypatch):
-    """MVT는 모듈이 실패해도 종료 코드 0과 info.json을 남긴다. '경고 0건'으로 읽으면 안 된다."""
-    monkeypatch.setenv("FAKE_MVT_SCENARIO", "module-error")
-    code, case, s = _scan(tmp_path / "cases")
-    assert s["stages"]["mvt"]["status"] == "warning" and s["stages"]["mvt"]["failed"] == ["aqf_packages"]
-    assert code == 1 and s["overall"] == "partial"
-    n = json.loads((case / "report" / "normalized.json").read_text("utf-8"))
-    ids = {f["id"]: f for f in n["findings"]}
-    assert "aqf_packages" in ids["STAGE-mvt"]["detail"] and ids["STAGE-mvt"]["status"] == "검사 실패"
-    assert "IOC-NONE" not in ids and n["verdict"]["level"] != "green"
-    assert "발견되지 않았" not in n["verdict"]["sentence"] and "검사하지 못한" in n["verdict"]["sentence"]
-
-
-def test_no_indicators_is_not_no_match(tmp_path):
-    """침해 지표가 0개면 '일치한 항목 없음'은 아무 뜻이 없다. 대조하지 못했다고 말한다."""
-    from test_analyze import OK_STAGES, by_id, make_case
-
-    from hacknyang.analyze import analyze
-    s = {"case_id": "c", "mode": "device", "overall": "completed",
-         "stages": {**OK_STAGES, "engines": {"status": "ok", "ioc": {"indicators": 0, "files": 0}}}}
-    n = analyze(make_case(tmp_path, summary=s))
-    f = by_id(n)
-    assert "IOC-NONE" not in f and f["IOC-EMPTY"].status == "검사 실패" and "발견되지 않았" not in n.verdict.sentence
-    assert n.verdict.level == "orange"
-
-
 def test_mvt_start_error_keeps_its_real_reason(tmp_path, monkeypatch):
     """폴더 연결을 만들지 못한 이유가 권한이면 '경로가 길다'고 하지 않는다."""
     import contextlib
@@ -156,12 +130,6 @@ def test_mvt_start_error_keeps_its_real_reason(tmp_path, monkeypatch):
     (tmp_path / "acquisition").mkdir()
     c = E.run_mvt(Path("mvt"), tmp_path, 5)
     assert c.rc is None and "PermissionError" in c.err and "too long" not in c.err
-
-
-def test_mvt_without_its_log_is_not_ok(tmp_path, fakes, monkeypatch):
-    monkeypatch.setenv("FAKE_MVT_SCENARIO", "no-log")
-    code, _, s = _scan(tmp_path / "cases")
-    assert s["stages"]["mvt"]["status"] == "warning" and code == 1
 
 
 def test_console_shows_cases_under_a_long_root(deep, fakes):

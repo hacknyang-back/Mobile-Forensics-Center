@@ -4,7 +4,7 @@
   <p><strong>Mobile Forensics Center</strong></p>
   <p>Android 기기를 공개 포렌식 도구(ADB · AndroidQF · MVT)로 검사하고, 결과를 쉬운 말로 정리해 이 컴퓨터 안에서만 보여 주는 검사 콘솔</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.2.0-C43BF5" alt="v0.2.0">
+    <img src="https://img.shields.io/badge/version-v0.2.1-C43BF5" alt="v0.2.1">
     <img src="https://img.shields.io/badge/Ubuntu-22.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04">
     <img src="https://img.shields.io/badge/Windows-10_%7C_11-0078D4" alt="Windows 10, 11">
     <img src="https://img.shields.io/badge/Python-3.12_(uv)-3776AB?logo=python&logoColor=white" alt="Python 3.12, uv">
@@ -12,7 +12,7 @@
     <img src="https://img.shields.io/badge/verified-AVD_%2B_synthetic-10192A" alt="AVD와 합성 자료로 검증">
     <img src="https://img.shields.io/badge/real_device-not_yet-lightgrey" alt="실기기 검증 전">
   </p>
-  <p><a href="ROADMAP.md">로드맵</a> · <a href="docs/devlog/v0.2.0-windows.md">개발 기록</a> · <a href="docs/security/vulnerabilities.md">보안 약점 기록</a></p>
+  <p><a href="ROADMAP.md">로드맵</a> · <a href="docs/devlog/">개발 기록</a> · <a href="docs/security/vulnerabilities.md">보안 약점 기록</a></p>
   <p><a href="#핵심-기능">핵심 기능</a> · <a href="#동작-흐름">동작 흐름</a> · <a href="#화면-갤러리">화면 갤러리</a> · <a href="#아키텍처">아키텍처</a> · <a href="#빠른-시작">빠른 시작</a> · <a href="#사용-엔진과-라이선스">엔진과 라이선스</a> · <a href="#검증-기록">검증 기록</a> · <a href="#알려진-제한">알려진 제한</a></p>
 </div>
 
@@ -166,7 +166,7 @@ flowchart TD
 #### 1. 설치
 
 ```bash
-git clone --branch v0.2.0 https://github.com/hacknyang-back/Mobile-Forensics-Center.git
+git clone --branch v0.2.1 https://github.com/hacknyang-back/Mobile-Forensics-Center.git
 cd Mobile-Forensics-Center
 uv sync
 ```
@@ -223,7 +223,7 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 
 ## 검증 기록
 
-**Windows판(v0.2.0)** 의 기록은 [Windows판 상태](docs/windows/PORTING.md)와 [Windows용 Trust Center 원자료](docs/security/trust.windows.yaml)에 따로 있습니다. 아래는 Linux판 기록입니다.
+**Windows판** 의 기록은 [Windows판 상태](docs/windows/PORTING.md)와 [Windows용 Trust Center 원자료](docs/security/trust.windows.yaml)에 따로 있습니다. 아래는 Linux판 기록입니다.
 
 **v0.1.0**은 2026-12-09~10 VMware Ubuntu 22.04 VM과 Android 에뮬레이터(AVD, 네트워크 ADB)에서 기록했습니다. 실기기 결과는 없습니다. [보안 검증 결과표](docs/security/verification.md) · [Trust Center 원자료](docs/security/trust.yaml) · [프로젝트 상태](PROJECT_STATUS.md) · [변경 이력](CHANGELOG.md)
 

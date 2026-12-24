@@ -331,7 +331,7 @@ def regression(golden: Path, root: Path, positive: str) -> tuple[bool, list[str]
     alerts = engines.mvt_alerts(case / "mvt") if cmd.ok else None
     checks.append(f"MVT 실행: {'완료' if alerts is not None else '실패'}")
     ok &= alerts is not None
-    if osplat.IS_WINDOWS and (bad := engines.mvt_failed_modules(case / "mvt")):
+    if (bad := engines.mvt_failed_modules(case / "mvt")):
         checks.append(f"MVT 모듈 실패: {', '.join(bad)}")
         ok = False
     raw = json.loads((case / "mvt" / "alerts.json").read_text("utf-8")) if (case / "mvt" / "alerts.json").is_file() else []

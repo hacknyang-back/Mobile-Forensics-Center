@@ -14,7 +14,6 @@ from pathlib import Path
 import yaml
 
 from . import case as casemod
-from . import osplat
 from .engines import MAX_JSON, PACKAGE_RE
 from .models import STATUSES, Action, Device, Evidence, Finding, Normalized, Verdict, redact  # noqa: F401 (redact 재노출)
 
@@ -291,9 +290,9 @@ def mvt(c: Ctx, summary: dict) -> None:
         else:
             mvt_alert(c, i, module, level, str(a.get("message", "")), ev, seen)
     ioc = (summary.get("stages", {}).get("engines") or {}).get("ioc")
-    if osplat.IS_WINDOWS and isinstance(ioc, dict) and ioc.get("indicators") == 0:
+    if isinstance(ioc, dict) and ioc.get("indicators") == 0:
         c.add("IOC-EMPTY", "포렌식", "침해 지표(IOC)와 대조하지 못함", "검사 실패",
-              "이 컴퓨터에 침해 지표가 하나도 없어 비교할 것이 없었습니다. 위협이 없다는 뜻이 아닙니다. 엔진 화면의 안내대로 지표를 받은 뒤 다시 검사하세요.",
+              "이 컴퓨터에 침해 지표가 하나도 없어 비교할 것이 없었습니다. 위협이 없다는 뜻이 아닙니다. 지표를 받은 뒤(mvt-android download-iocs) 다시 검사하세요.",
               [Evidence(source="hacknyang", path="summary.json", locator="stages.engines.ioc")])
     elif real_ioc == 0 and st == "ok":  # 일부 모듈이 실패했으면 '일치 없음'이라고 말하지 않는다
         c.add("IOC-NONE", "포렌식", "알려진 IOC와 일치한 항목 없음", "특이사항 없음",
@@ -434,7 +433,7 @@ def make_verdict(c: Ctx) -> Verdict:
         if len(actions) == 5:
             break
     sentence = lv["sentence"]
-    if osplat.IS_WINDOWS and lv["level"] == "orange" and any(re.match(r"(STAGE|FAIL)-|IOC-EMPTY$", f.id) and f.status == "검사 실패" for f in pool):
+    if lv["level"] == "orange" and any(re.match(r"(STAGE|FAIL)-|IOC-EMPTY$", f.id) and f.status == "검사 실패" for f in pool):
         sentence = "검사하지 못한 부분이 있어 위협이 없다고 말할 수 없습니다. 실패한 항목을 확인하고 다시 검사하세요."
     return Verdict(level=lv["level"], label=lv["label"], sentence=sentence, actions=actions)
 

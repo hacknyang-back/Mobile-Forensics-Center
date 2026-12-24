@@ -896,7 +896,7 @@ def _commit() -> str:
 
 def write(checks: list[dict], path: Path | None = None) -> None:
     tests = next((c for c in checks if c["id"] == "input"), {}).get("data", {})
-    failed = (tests.get("failures") or 0) + (tests.get("errors") or 0) if tests or not osplat.IS_WINDOWS else None  # 안 돌린 것은 '실패 0'이 아니다
+    failed = (tests.get("failures") or 0) + (tests.get("errors") or 0) if tests else None  # 안 돌린 것은 '실패 0'이 아니다
     doc = {"generator": "hacknyang trust verify", "updated": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"),
            "commit": _commit(), "tests": {"passed": tests.get("passed"), "failed": failed},
            "checks": checks, "digest": digest(checks), "detection": DETECTION, "limits": LIMITS}
@@ -924,9 +924,7 @@ def cmd_verify(cases_root: Path | None, connect: str | None, only: list[str] | N
             if cid in prev:
                 out.append({**prev[cid], **meta})  # 결과·날짜는 유지, 표준 매핑은 현재 정의로
                 continue
-            if not osplat.IS_WINDOWS:
-                continue
-            if cid not in UNSUPPORTED:  # 빠진 검사를 말없이 숨기지 않는다
+            if not (osplat.IS_WINDOWS and cid in UNSUPPORTED):  # 빠진 검사를 말없이 숨기지 않는다
                 out.append({**meta, **result(None, False, "아직 실행하지 않았습니다.", status="NOT RUN"), "date": "-", "evidence": [], "external": None})
                 continue
         print(f"[{cid}] {meta['tool']} 실행 중…", flush=True)
