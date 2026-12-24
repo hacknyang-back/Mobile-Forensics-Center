@@ -4,13 +4,15 @@
   <p><strong>Mobile Forensics Center</strong></p>
   <p>Android 기기를 공개 포렌식 도구(ADB · AndroidQF · MVT)로 검사하고, 결과를 쉬운 말로 정리해 이 컴퓨터 안에서만 보여 주는 검사 콘솔</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.1.0-C43BF5" alt="v0.1.0">
+    <img src="https://img.shields.io/badge/version-v0.2.0-C43BF5" alt="v0.2.0">
     <img src="https://img.shields.io/badge/Ubuntu-22.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04">
+    <img src="https://img.shields.io/badge/Windows-10_%7C_11-0078D4" alt="Windows 10, 11">
     <img src="https://img.shields.io/badge/Python-3.12_(uv)-3776AB?logo=python&logoColor=white" alt="Python 3.12, uv">
     <img src="https://img.shields.io/badge/FastAPI-127.0.0.1_only-009688?logo=fastapi&logoColor=white" alt="FastAPI, 127.0.0.1에서만">
     <img src="https://img.shields.io/badge/verified-AVD_%2B_synthetic-10192A" alt="AVD와 합성 자료로 검증">
     <img src="https://img.shields.io/badge/real_device-not_yet-lightgrey" alt="실기기 검증 전">
   </p>
+  <p><a href="ROADMAP.md">로드맵</a> · <a href="docs/devlog/v0.2.0-windows.md">개발 기록</a> · <a href="docs/security/vulnerabilities.md">보안 약점 기록</a></p>
   <p><a href="#핵심-기능">핵심 기능</a> · <a href="#동작-흐름">동작 흐름</a> · <a href="#화면-갤러리">화면 갤러리</a> · <a href="#아키텍처">아키텍처</a> · <a href="#빠른-시작">빠른 시작</a> · <a href="#사용-엔진과-라이선스">엔진과 라이선스</a> · <a href="#검증-기록">검증 기록</a> · <a href="#알려진-제한">알려진 제한</a></p>
 </div>
 
@@ -22,7 +24,7 @@ MFC는 휴대폰 주인이 동의한 Android 기기를 USB(또는 에뮬레이�
 > **검사 결과는 감염되지 않았음을 보장하지 않습니다.** MFC는 알려진 침해 지표(IOC)와 위험한 설정을 찾습니다. IOC에 없는 새로운 악성코드, 루트 권한이 필요한 영역, 이미 지워진 흔적은 찾지 못할 수 있습니다. 의심되면 전문 기관(예: Amnesty Security Lab, Access Now 디지털 보안 헬프라인)에 도움을 요청하세요.
 
 > [!IMPORTANT]
-> v0.1.0은 **Android 에뮬레이터(AVD)와 합성 자료로만 검증**했습니다. 실제 기기(공기계) 검증은 다음 단계입니다. 본인 또는 명시적으로 동의한 사람의 기기에만 사용하세요.
+> **실제 휴대폰에서는 아직 확인하지 않았습니다.** Linux판은 Android 에뮬레이터(AVD)와 합성 자료로, Windows판은 합성 자료로만 검증했습니다. Windows에서 실제 휴대폰을 끝까지 검사하려면 AndroidQF 1.8.4 정식판이 필요한데, 2026-12-25에는 아직 나오지 않았습니다. 휴대폰이 생기면 할 일은 [여기](docs/TO_VERIFY.md)에 있습니다. 본인 또는 명시적으로 동의한 사람의 기기에만 사용하세요.
 
 ## 핵심 기능
 
@@ -120,23 +122,46 @@ flowchart TD
 | `src/hacknyang/analyze.py` · `rules/analysis.yaml` | MVT 경고·설정 → 상태·판정·할 일 |
 | `src/hacknyang/web.py` · `console.py` · `templates/` | 127.0.0.1 콘솔, 보고서 |
 | `src/hacknyang/osplat.py` | Linux·Windows 차이(경로, adb 포트, 프로세스 정리) |
+| `src/hacknyang/winsetup.py` · `winapp.py` · `example.py` | Windows 엔진 준비 확인, 바로가기로 켜는 실행기, 예제 검사 |
+| `installer/windows/` · `scripts/build_windows.py` | Windows 설치 프로그램 |
 | `src/hacknyang/enginelock.py` · `engines.lock` | 엔진 검증·버전 확인·회귀 시험 |
 | `src/hacknyang/trust.py` · `docs/security/trust.yaml` · `evidence/` | 보안 검사 10종 재실행과 Trust Center 근거 |
 | `scripts/release.py` | wheel·sdist, CycloneDX SBOM, SHA256SUMS |
 
 ## 빠른 시작
 
+| 쓰는 컴퓨터 | 시작하는 법 |
+| --- | --- |
+| Windows 10, 11 | 바로 아래 [Windows](#windows) |
+| Ubuntu 22.04 | [Linux](#linux) |
+
+### Windows
+
+1. [릴리스 화면](https://github.com/hacknyang-back/Mobile-Forensics-Center/releases)에서 `HackNyang-MFC-Setup-…-x64.exe`를 받습니다.
+2. 받은 파일이 맞는지 확인합니다. PowerShell에서 아래 명령을 실행하고, 나온 값이 릴리스 화면의 SHA-256과 같은지 봅니다.
+
+   ```powershell
+   Get-FileHash .\HackNyang-MFC-Setup-*-x64.exe
+   ```
+
+3. 실행해서 설치합니다. 관리자 권한은 필요 없습니다. 아직 서명이 없어서 "Windows의 PC 보호" 창이 나올 수 있습니다. 2번에서 값이 같았을 때만 "추가 정보 → 실행"을 누르세요.
+4. 시작 메뉴에서 **HackNyang MFC**를 켜면 브라우저에 **처음 시작** 화면이 열립니다. 휴대폰이 없어도 **예제 검사 만들기**를 누르면 모든 화면을 볼 수 있습니다.
+
+검사 도구(adb, AndroidQF, MVT)는 들어 있지 않습니다. 엔진 화면이 무엇이 없는지, 어디서 받아 어디에 두는지 알려 줍니다. 제거는 Windows 설정의 앱 목록에서 하고, 검사 기록은 묻지 않고 지우지 않습니다. 자세한 내용: [Windows판 상태](docs/windows/PORTING.md)
+
+### Linux
+
 **Ubuntu 22.04 LTS + Python 3.12([uv](https://docs.astral.sh/uv/))** 에서 개발·검증했습니다. 엔진 실행 경로는 `~/HackNyangLab/tools/`로 고정되어 있습니다.
 
-### 1. 설치
+#### 1. 설치
 
 ```bash
-git clone --branch v0.1.0 https://github.com/hacknyang-back/Mobile-Forensics-Center.git
+git clone --branch v0.2.0 https://github.com/hacknyang-back/Mobile-Forensics-Center.git
 cd Mobile-Forensics-Center
 uv sync
 ```
 
-### 2. 검사 엔진 준비 (공식 배포처에서 직접)
+#### 2. 검사 엔진 준비 (공식 배포처에서 직접)
 
 | 엔진 | 받는 곳 | 놓는 곳 |
 | --- | --- | --- |
@@ -146,7 +171,7 @@ uv sync
 
 설치한 엔진이 [`engines.lock`](engines.lock)과 다르면 콘솔과 보고서에 **"미검증 버전"** 이 표시됩니다. 새 버전은 `hacknyang engines verify`로 회귀 시험한 뒤에만 lock에 들어갑니다. 상세: [docs/versions.md](docs/versions.md)
 
-### 3. 검사와 콘솔
+#### 3. 검사와 콘솔
 
 ```bash
 # 기기: 설정 → 개발자 옵션 → USB 디버깅 켜기, 연결 후 휴대폰에서 이 컴퓨터 허용
@@ -161,7 +186,7 @@ uv run hacknyang scan --dry-run --fixture tests/fixtures/dryrun-synthetic --case
 uv run hacknyang serve --cases-root /tmp/mfc-demo
 ```
 
-### 4. 검증 도구
+#### 4. 검증 도구
 
 ```bash
 uv run pytest -q                          # 자동 테스트
@@ -187,6 +212,8 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 **HackNyang MFC 자체 코드의 라이선스는 아직 정하지 않았습니다(미정).** 라이선스가 정해지기 전까지는 별도 허락 없이 재배포·수정 배포할 수 있는 권리를 부여하지 않습니다.
 
 ## 검증 기록
+
+**Windows판(v0.2.0)** 의 기록은 [Windows판 상태](docs/windows/PORTING.md)와 [Windows용 Trust Center 원자료](docs/security/trust.windows.yaml)에 따로 있습니다. 아래는 Linux판 기록입니다.
 
 **v0.1.0**은 2026-12-09~10 VMware Ubuntu 22.04 VM과 Android 에뮬레이터(AVD, 네트워크 ADB)에서 기록했습니다. 실기기 결과는 없습니다. [보안 검증 결과표](docs/security/verification.md) · [Trust Center 원자료](docs/security/trust.yaml) · [프로젝트 상태](PROJECT_STATUS.md) · [변경 이력](CHANGELOG.md)
 

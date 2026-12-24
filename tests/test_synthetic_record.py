@@ -20,3 +20,15 @@ def test_any_difference_is_reported():
     a = {"overall": "completed", "alerts": 0}
     assert cmp.differences(a, dict(a)) == []
     assert len(cmp.differences(a, {"overall": "partial", "alerts": 0, "new": 1})) == 2
+
+
+def test_fixture_copy_never_gets_old(tmp_path):
+    """보안 패치 날짜가 고정이면 90일 뒤부터 '오래된 패치'로 바뀌어 비교가 저절로 실패한다."""
+    from datetime import date, timedelta
+    f = cmp.fresh_fixture(tmp_path / "f")
+    recent = (date.today() - timedelta(days=20)).isoformat()
+    text = (f / "acquisition" / "getprop.txt").read_text("utf-8")
+    assert recent in text and "2026-11-05" not in text
+    assert (f / "adb" / "prop_ro.build.version.security_patch.txt").read_text("utf-8").strip() == recent
+    rows = dict(r.rsplit("/", 1)[-1].split(",") for r in (f / "acquisition" / "hashes.csv").read_text("utf-8").split())
+    assert rows["getprop.txt"] == cmp.hashlib.sha256((f / "acquisition" / "getprop.txt").read_bytes()).hexdigest()

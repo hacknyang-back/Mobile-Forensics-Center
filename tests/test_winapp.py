@@ -6,6 +6,7 @@ import socket
 import stat
 import subprocess
 import sys
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -209,3 +210,85 @@ def test_pages_say_checking_and_reload(url, tmp_path, monkeypatch):
     r = c.get(url)
     assert r.status_code == 200 and "확인하는 중" in r.text and 'http-equiv="refresh"' in r.text
     assert "미검증 버전" not in r.text and "준비되지 않은" not in r.text  # 모르는 것을 단정하지 않는다
+
+
+def test_old_result_is_not_shown_as_current(monkeypatch):
+    """확인한 지 오래된 값을 지금 값처럼 보여 주지 않는다(화면은 '확인하는 중')."""
+    from hacknyang import console
+    gate, n = threading.Event(), []
+
+    def fn():
+        n.append(1)
+        if len(n) > 1:
+            gate.wait(10)
+        return f"v{len(n)}"
+    c = console.Cached(fn, ttl=600)
+    assert c.get() == "v1" and c.soon(0.05) == "v1"
+    c.at -= 601
+    assert c.soon(0.05) is None
+    gate.set()
+    c.worker.join(10)
+    assert c.soon(0.05) == "v2"
+
+
+@only_windows
+def test_purge_says_so_when_records_live_elsewhere(data, tmp_path, capsys):
+    """기록 폴더를 다른 드라이브로 옮겨 연결해 둔 PC: 연결만 지워지고 기록은 남는다. '모두 지움'이라고 하지 않는다."""
+    import _winapi
+
+    from hacknyang import winapp
+    moved = tmp_path / "moved"
+    moved.mkdir()
+    (moved / "record.txt").write_text("x")
+    _winapi.CreateJunction(str(moved), str(data / "cases"))
+    assert winapp.main(["purge", "--yes"]) == 3
+    assert (moved / "record.txt").is_file() and not data.exists() and "남아" in capsys.readouterr().out
+
+
+@only_windows
+def test_purge_keeps_a_redirected_parent_folder(tmp_path, monkeypatch):
+    """HackNyang 폴더 자체가 연결이면 다른 제품이 쓰는 길일 수 있어 연결을 지우지 않는다."""
+    import _winapi
+
+    from hacknyang import winapp
+    local, real = tmp_path / "local", tmp_path / "real"
+    (real / "MFC").mkdir(parents=True)
+    local.mkdir()
+    _winapi.CreateJunction(str(real), str(local / "HackNyang"))
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    assert winapp.main(["purge", "--yes"]) == 0
+    assert not (real / "MFC").exists() and (local / "HackNyang").is_junction()
+
+
+def test_update_cleans_python_before_the_file_it_checks():
+    """Inno는 [InstallDelete]의 Check를 줄마다 따로 본다. src를 먼저 지우면 IsOurFolder가 거짓이 되어 python이 남는다."""
+    s = (ROOT / "installer/windows/mfc.iss").read_text("utf-8-sig")
+    assert s.index(r'Name: "{app}\python"; Check') < s.index(r'Name: "{app}\src"; Check')
+
+
+@only_windows
+@pytest.mark.parametrize("out", ["src", ".git", ".", "dist"])
+def test_build_folder_cannot_be_a_source_folder(out, monkeypatch):
+    """--out 폴더는 통째로 지우고 다시 만든다. dist 아래가 아니면 시작하지 않는다."""
+    b = script("build_windows")
+    monkeypatch.setattr(b, "build", lambda o: pytest.fail("지우기 시작함"))
+    monkeypatch.setattr(sys, "argv", ["build_windows.py", "--out", out])
+    with pytest.raises(SystemExit):
+        b.main()
+
+
+@only_windows
+def test_installer_check_only_runs_on_a_throwaway_pc(tmp_path, monkeypatch):
+    """다른 HackNyang 제품을 쓰는 PC에서 그 자료를 지울 수 있는 시험이라 GitHub 실행기에서만 돈다."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    c = script("check_installer")
+    monkeypatch.setattr(c, "install", lambda s: pytest.fail("설치를 시작함"))
+    monkeypatch.setattr(sys, "argv", ["check_installer.py", "HackNyang-MFC-Setup-0-x64.exe"])
+    with pytest.raises(SystemExit):
+        c.main()
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    (tmp_path / "HackNyang" / "Other").mkdir(parents=True)
+    with pytest.raises(SystemExit):
+        c.main()
+    assert "rmtree" not in (ROOT / "scripts/check_installer.py").read_text("utf-8")

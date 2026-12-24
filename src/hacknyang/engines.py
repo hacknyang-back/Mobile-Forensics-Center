@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -210,7 +211,8 @@ def run_mvt(exe: Path, case: Path, timeout: float, extra: list[str] | None = Non
             cmd.args = [a.replace(str(view), str(case)) for a in cmd.args]  # 기록에는 연결 폴더가 아니라 케이스
             return cmd
     except OSError as e:
-        return Cmd(mvt_args(exe, acq, case / "mvt"), None, b"", f"{type(e).__name__}: path too long for MVT", 0.0)
+        return Cmd(mvt_args(exe, acq, case / "mvt"), None, b"", f"{type(e).__name__}: " + ("path too long for MVT" if e.errno == errno.ENAMETOOLONG
+                                                                                             else str(e.strerror or "folder link failed")), 0.0)
 
 
 _MVT_LOG = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ - (\S+) - ERROR - ")

@@ -47,7 +47,7 @@
   {% if e and e.usable %}<path class="tick" d="M200 {{ y + 25 }} l6 6 l11 -12"/>{% endif %}
   {% endfor %}
 </svg>{% else %}
-<p>{% if not eng %}도구가 있는지, 공식 파일과 같은지 확인하는 중입니다. 20초쯤 걸립니다.{% elif eng.setup and eng.setup.ready %}{{ U.state(true, "준비가 끝났습니다.") }}{% else %}{{ U.state(false, "아직 준비되지 않은 도구가 있습니다.") }}{% endif %}</p>
+<p>{% if not eng %}도구가 있는지, 공식 파일과 같은지 확인하는 중입니다. 20초쯤 걸립니다.{% elif eng.setup and eng.setup.ready %}{{ U.state(true, "준비가 끝났습니다.") }}{% else %}{{ U.state(false, "아직 준비되지 않은 도구가 있습니다." if not eng.setup or eng.setup.ioc.ok else "침해 지표(IOC)를 아직 받지 않았거나 준비되지 않은 도구가 있습니다.") }}{% endif %}</p>
 <p>MFC는 도구 세 개를 순서대로 실행합니다. 무엇을 어디서 받아 어디에 두는지는 <a href="/engines">엔진</a> 화면에 있습니다. MFC가 대신 내려받지는 않습니다.</p>
 {% endif %}{% endcall %}
 

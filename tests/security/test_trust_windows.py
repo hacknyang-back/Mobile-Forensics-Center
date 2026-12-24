@@ -1,12 +1,12 @@
 """Windows판 Trust Center: 할 수 있는 검사만 하고, 못 하는 것은 '지원하지 않음'으로 보여 준다(통과로 세지 않는다)."""
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 from fakes import WINDOWS
 from fastapi.testclient import TestClient
 
-from hacknyang import console, enginelock, trust, web, winsetup
+from hacknyang import console, enginelock, osplat, trust, web, winsetup
 
 only_windows = pytest.mark.skipif(not WINDOWS, reason="Windows판")
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,17 +48,21 @@ def test_verify_marks_what_windows_cannot_do(tdir, monkeypatch):
     assert not any("AVD" in x for x in t["limits"])
 
 
-@only_windows
-def test_page_does_not_count_unsupported_as_passed(tdir, monkeypatch):
-    fakes = {c: (lambda cx: trust.result("v1", True, "괜찮음")) for c in trust.CHECK_IDS if c not in UNSUPPORTED}
-    monkeypatch.setattr(trust, "RUNNERS", {**trust.RUNNERS, **fakes})
-    trust.cmd_verify(None, None)
+def _trust_page(tdir, monkeypatch) -> str:
     monkeypatch.setattr(console, "engine_status", lambda: {"verified": False, "unverified": ["adb"], "verified_at": "", "evidence": "",
                                                           "rows": [], "setup": {"ready": False, "engines": [], "checked_at": ""}})
     monkeypatch.setattr(enginelock, "IOC_DIR", tdir / "none")
     monkeypatch.setattr(winsetup, "other_adb", lambda: None)
     c = TestClient(web.create_app(tdir / "cases", 8765, "tok"), base_url="http://127.0.0.1:8765", cookies={"hn_session": "tok"})
-    t = c.get("/trust").text
+    return c.get("/trust").text
+
+
+@only_windows
+def test_page_does_not_count_unsupported_as_passed(tdir, monkeypatch):
+    fakes = {c: (lambda cx: trust.result("v1", True, "괜찮음")) for c in trust.CHECK_IDS if c not in UNSUPPORTED}
+    monkeypatch.setattr(trust, "RUNNERS", {**trust.RUNNERS, **fakes})
+    trust.cmd_verify(None, None)
+    t = _trust_page(tdir, monkeypatch)
     assert "7/7 통과" in t and "지원하지 않음 3" in t and t.count(">지원하지 않음</span>") >= 3
     assert "측정(AVD)" not in t and "ClamAV" not in t
 
@@ -90,7 +94,7 @@ def test_defender_result_is_not_read_as_clean_when_it_could_not_run(tdir, monkey
     monkeypatch.setattr(trust, "_defender", lambda: {"on": False})
     assert trust.RUNNERS["malware"](trust.Ctx(tdir, None, None))["status"] == "BLOCKED"
     monkeypatch.setattr(trust, "_defender", lambda: {"on": True, "exe": "x", "engine": "4", "signatures": "1", "updated": "2026-12-24"})
-    for rc, status in ((0, "PASS"), (2, "FAIL"), (124, "BLOCKED"), (127, "BLOCKED")):
+    for rc, status in ((0, "PARTIAL"), (2, "FAIL"), (124, "BLOCKED"), (127, "BLOCKED")):
         monkeypatch.setattr(trust, "run", lambda args, timeout, rc=rc, **kw: __import__("subprocess").CompletedProcess(args, rc, "", ""))
         r = trust.RUNNERS["malware"](trust.Ctx(tdir, None, None))
         assert r["status"] == status and "AndroidQF" in r["result"], rc  # 없는 엔진은 검사하지 않았다고 적는다
@@ -111,5 +115,50 @@ def test_integrity_check_proves_it_catches_a_change(tdir):
 @only_windows
 def test_repo_record_exists_and_every_result_is_explained():
     t = trust.load()
+    assert [c["id"] for c in t["checks"]] == trust.CHECK_IDS and all(c["status"] != "NOT RUN" for c in t["checks"])
     assert {c["id"] for c in t["checks"] if c["status"] == "N/A"} == UNSUPPORTED
     assert all(c["result"] for c in t["checks"]) and json.dumps(t, ensure_ascii=False, default=str)
+
+
+@pytest.mark.parametrize("text", [r"C:\\Users\\Hong Gildong\\hn", "C:/Users/Hong Gildong/hn", r"c:\users\hong gildong\hn", r"by HONG GILDONG on x"])
+def test_account_names_with_a_space_are_fully_masked(text, monkeypatch):
+    monkeypatch.setattr(osplat, "IS_WINDOWS", True)
+    monkeypatch.setattr(trust.Path, "home", lambda: PureWindowsPath(r"C:\Users\Hong Gildong"))
+    monkeypatch.setattr(trust.getpass, "getuser", lambda: "Hong Gildong")
+    assert trust.leaks(text)
+    out = trust.Masker()(text)
+    assert "gildong" not in out.lower() and "hong" not in out.lower() and trust.leaks(out) == []
+
+
+@only_windows
+def test_checks_that_never_ran_are_shown(tdir, monkeypatch):
+    """--only로 일부만 돌리면 나머지는 '미실행'으로 남는다. 시험을 안 돌렸는데 '실패 0' 초록으로 보이지 않는다."""
+    monkeypatch.setattr(trust, "RUNNERS", {**trust.RUNNERS, "sast": lambda cx: trust.result("v1", True, "괜찮음")})
+    assert trust.cmd_verify(None, None, ["sast"]) == 1
+    t = trust.load()
+    by = {c["id"]: c for c in t["checks"]}
+    assert list(by) == trust.CHECK_IDS and by["input"]["status"] == "NOT RUN" and not by["input"]["ok"]
+    assert t["tests"] == {"passed": None, "failed": None}
+    page = _trust_page(tdir, monkeypatch)
+    assert "None" not in page and "미실행" in page and "실패 0" not in page and "1/7 통과" in page
+
+
+@only_windows
+def test_malware_check_is_not_a_pass_when_an_engine_is_missing(tmp_path, tdir, monkeypatch):
+    adb = tmp_path / "pt"
+    adb.mkdir()
+    (adb / "adb.exe").write_bytes(b"x")
+    d = {"on": True, "exe": "x", "engine": "1", "signatures": "2", "updated": "2026-12-25"}
+    monkeypatch.setattr(trust, "_defender", lambda: d)
+    monkeypatch.setattr(trust, "run", lambda a, t, **k: trust.subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(trust, "_engine_targets", lambda: ({"ADB": adb}, ["AndroidQF"]))
+    r = trust.w_malware(trust.Ctx(tmp_path, None, None))
+    assert r["status"] == "PARTIAL" and not r["ok"] and "AndroidQF" in r["result"]
+    monkeypatch.setattr(trust, "_engine_targets", lambda: ({"ADB": adb}, []))
+    assert trust.w_malware(trust.Ctx(tmp_path, None, None))["status"] == "PASS"
+
+
+@only_windows
+def test_ipv6_listener_is_noticed():
+    net = "  TCP    127.0.0.1:8765   0.0.0.0:0   LISTENING   1\n  TCP    [::]:8765   [::]:0   LISTENING   2\n  UDP    0.0.0.0:8765   *:*   3\n"
+    assert trust.listeners(net, 8765) == ["TCP 127.0.0.1:8765 0.0.0.0:0 LISTENING", "TCP [::]:8765 [::]:0 LISTENING"]

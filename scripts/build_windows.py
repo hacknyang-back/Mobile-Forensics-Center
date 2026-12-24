@@ -33,7 +33,7 @@ PRUNE_DLLS = ("_test*.pyd", "_ctypes_test.pyd", "_tkinter.pyd", "tcl86t.dll", "t
 
 
 def sh(args: list[str], timeout: int = 900) -> str:
-    r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=timeout, env=ENV)
+    r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=ENV)
     if r.returncode:
         sys.exit(f"실패: {Path(args[0]).name} {' '.join(args[1:3])}\n{r.stdout[-2000:]}{r.stderr[-4000:]}")
     return r.stdout
@@ -129,8 +129,8 @@ def main() -> int:
     if os.name != "nt":
         sys.exit("Windows에서만 만들 수 있습니다")
     out = (ROOT / a.out).resolve()
-    if ROOT not in out.parents:
-        sys.exit("--out은 저장소 안이어야 합니다")
+    if ROOT / "dist" not in out.parents:  # 통째로 지우고 다시 만드는 폴더
+        sys.exit("--out은 저장소의 dist 아래 폴더여야 합니다")
     app = build(out)
     files = [p for p in app.rglob("*") if p.is_file()]
     print(f"묶음: {len(files)}개 파일, {sum(p.stat().st_size for p in files) / 1e6:.0f} MB")

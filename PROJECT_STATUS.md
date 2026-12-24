@@ -1,8 +1,20 @@
-# 프로젝트 상태 — HackNyang MFC v0.1.0
+# 프로젝트 상태 — HackNyang MFC v0.2.0
 
-기준일 2026-12-10. 상세 근거: [보안 검증 결과표](docs/security/verification.md) · [검증 요약](docs/security/run-summary.md) · [엔진 버전](docs/versions.md) · [변경 이력](CHANGELOG.md)
+기준일 2026-12-25. 상세 근거: [보안 검증 결과표](docs/security/verification.md) · [검증 요약](docs/security/run-summary.md) · [엔진 버전](docs/versions.md) · [변경 이력](CHANGELOG.md)
 
-**요약:** AVD와 합성 자료로 할 수 있는 구현은 v0.1.0으로 묶었습니다. **실기기 미션 A~D는 테스트 기기를 확보할 때까지 보류**합니다. 실기기 결과는 아직 하나도 없고, 탐지 증명 TC-DET-01~04 중 02·03은 AVD에서 아직 실행하지 않았습니다.
+**요약:** v0.2.0에서 Windows판을 더했습니다. **실제 휴대폰에서는 아직 확인하지 않았습니다.** Linux판은 에뮬레이터(AVD)와 합성 자료로, Windows판은 합성 자료로만 확인했습니다. 실기기 미션 A~D는 테스트 기기를 확보할 때까지 보류합니다. 다음에 할 일은 [로드맵](ROADMAP.md), 휴대폰이 생기면 할 일은 [TO_VERIFY](docs/TO_VERIFY.md)에 있습니다.
+
+## 0. Windows판 (v0.2.0)
+
+| 범위 | 확인한 것 | 상태 |
+|---|---|---|
+| 긴 경로(260자 초과) | 진짜 MVT로 짧은 폴더와 긴 폴더의 결과가 같음 | VERIFIED (synthetic) |
+| 엔진 준비 화면 | 진짜 Platform-Tools 37.0.3과 MVT 2026.11.30을 알아보고 해시를 대조함. AndroidQF는 공식 정식판에 1.8.4가 없어 확인 못 함 | VERIFIED (synthetic) |
+| 처음 시작 안내, 예제 검사 | 브라우저에서 화면마다 확인 | VERIFIED (synthetic) |
+| 설치 프로그램 | GitHub의 Windows에서 설치, 실행, 업데이트, 제거, 기록 남기기 | {{INSTALLER}} |
+| Windows용 Trust Center | 7가지 실행, 3가지 지원하지 않음 | [기록](docs/security/trust.windows.yaml) |
+| Linux와 결과 비교 | 같은 합성 자료를 진짜 MVT로 분석해 같은 기록과 비교 | {{COMPARE}} |
+| 실제 휴대폰 | 없음 | UNVERIFIED |
 
 ## 1. 완료
 

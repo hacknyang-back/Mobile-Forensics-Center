@@ -9,13 +9,14 @@
 <div class="kpis six">
   {% set passed = t.checks|selectattr('ok')|list|length %}{% set na = t.checks|selectattr('status', 'equalto', 'N/A')|list|length %}{% set ran = t.checks|length - na %}
   <div class="kpi {{ 'lv-green' if passed == ran else 'lv-orange' }}"><span class="t-k">{{ U.icon("shield-check") }}자체 보안 검사</span><span class="t-v">{{ passed }}/{{ ran }} 통과</span><span class="t-s">{% if na %}지원하지 않음 {{ na }}<br>{% endif %}{{ t.updated }} 자동 실행</span></div>
-  <div class="kpi {{ 'lv-green' if t.tests.failed == 0 else 'lv-red' }}"><span class="t-k">{{ U.icon("circle-check") }}자동 테스트</span><span class="t-v">{{ t.tests.passed }}개 통과</span><span class="t-s">실패 {{ t.tests.failed }}</span></div>
+  {% if t.tests.passed is none %}<div class="kpi lv-orange"><span class="t-k">{{ U.icon("circle-check") }}자동 테스트</span><span class="t-v">미실행</span><span class="t-s">결과 없음</span></div>{% else %}
+  <div class="kpi {{ 'lv-green' if t.tests.failed == 0 else 'lv-red' }}"><span class="t-k">{{ U.icon("circle-check") }}자동 테스트</span><span class="t-v">{{ t.tests.passed }}개 통과</span><span class="t-s">실패 {{ t.tests.failed }}</span></div>{% endif %}
   {% set net = by.get('network') %}{% set beh = by.get('behavior') %}
   {% if net and net.status == 'N/A' %}<div class="kpi"><span class="t-k">{{ U.icon("plug") }}검사 중 외부 통신</span><span class="t-v">지원하지 않음</span><span class="t-s">Windows판은 재지 않음</span></div>{% else %}
   <div class="kpi {{ 'lv-green' if net and net.ok and beh and beh.ok else 'lv-orange' }}"><span class="t-k">{{ U.icon("plug") }}검사 중 외부 통신</span>
     <span class="t-v">{% if net and net.status != 'BLOCKED' %}{{ net.data.ours }}건{% else %}미측정{% endif %}</span><span class="t-s">TShark·strace 측정(AVD)</span></div>{% endif %}
   {% set mal = by.get('malware') %}
-  <div class="kpi {{ 'lv-green' if mal and mal.ok else 'lv-orange' }}"><span class="t-k">{{ U.icon("shield-alert") }}엔진 악성코드</span><span class="t-v">{% if mal and mal.status != 'BLOCKED' %}{{ mal.data.infected }}건{% else %}미측정{% endif %}</span><span class="t-s">{{ mal.tool if mal else 'ClamAV' }}</span></div>
+  <div class="kpi {{ 'lv-green' if mal and mal.ok else 'lv-orange' }}"><span class="t-k">{{ U.icon("shield-alert") }}엔진 악성코드</span><span class="t-v">{% if mal and mal.status not in ('BLOCKED', 'NOT RUN') %}{{ mal.data.infected }}건{% else %}미측정{% endif %}</span><span class="t-s">{{ mal.tool if mal else 'ClamAV' }}{% if mal and mal.data.engines %}, 엔진 {{ mal.data.scanned }}/{{ mal.data.engines }}개 검사{% endif %}</span></div>
   <div class="kpi {{ ('lv-green' if eng.verified else 'lv-red') if eng }}"><span class="t-k">{{ U.icon("cpu") }}엔진 검증</span><span class="t-v">{{ ('검증됨' if eng.verified else '미검증') if eng else '확인하는 중' }}</span><span class="t-s">engines.lock {{ eng.verified_at if eng }}</span></div>
   <div class="kpi"><span class="t-k">{{ U.icon("eye") }}외부 검증</span><span class="t-v">없음</span><span class="t-s">제3자 인증·침투 테스트 받지 않음</span></div>
 </div>
@@ -26,7 +27,7 @@
     <thead><tr><th>분야, 도구·버전</th><th>자체 검사</th><th>원본 증거</th><th>표준 매핑</th><th>외부 검증</th></tr></thead>
     <tbody>{% for c in t.checks %}
     <tr><td class="t-area"><b>{{ c.area }}</b>{{ c.tool }}<br><span class="muted">{{ c.version }}</span></td>
-      <td class="t-res" data-label="자체 검사"><div><span class="pill {{ 's0' if c.ok else ('s5' if c.status in ('BLOCKED', 'N/A') else 's4') }}">{{ '지원하지 않음' if c.status == 'N/A' else c.status }}</span> <span class="muted nw">{{ c.date }}</span><p>{{ c.result }}</p></div></td>
+      <td class="t-res" data-label="자체 검사"><div><span class="pill {{ 's0' if c.ok else ('s5' if c.status in ('BLOCKED', 'N/A', 'NOT RUN') else 's4') }}">{{ {'N/A': '지원하지 않음', 'NOT RUN': '미실행', 'PARTIAL': '일부만 검사'}.get(c.status, c.status) }}</span> <span class="muted nw">{{ c.date }}</span><p>{{ c.result }}</p></div></td>
       <td class="t-ev" data-label="원본 증거"><div>{% for e in c.evidence %}<a class="ev" href="/trust/evidence/{{ e.file }}">{{ e.file }}</a>{% else %}<span class="muted">없음</span>{% endfor %}</div></td>
       <td class="std" data-label="표준 매핑"><dl>{% if c.asvs != '-' %}<dt>OWASP ASVS 4.0.3</dt><dd>{{ c.asvs }}</dd>{% endif %}{% if c.iso27037 != '-' %}<dt>ISO/IEC 27037:2012</dt><dd>{{ c.iso27037 }}</dd>{% endif %}{% if c.nist != '-' %}<dt>NIST SP 800-101 Rev.1</dt><dd>{{ c.nist }}</dd>{% endif %}</dl></td>
       <td class="muted">{{ c.external or '없음' }}</td></tr>

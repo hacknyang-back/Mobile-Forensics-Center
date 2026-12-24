@@ -39,9 +39,10 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "desktopicon"; Description: "바탕 화면에 바로가기 만들기"
 
 [InstallDelete]
-; 업데이트할 때 옛 버전에만 있던 파일이 남지 않게. 우리가 설치한 폴더인지 확인한 뒤에만 지운다
-Type: filesandordirs; Name: "{app}\src"; Check: IsOurFolder
+; 업데이트할 때 옛 버전에만 있던 파일이 남지 않게. 우리가 설치한 폴더인지 확인한 뒤에만 지운다.
+; Check는 줄마다 지우기 직전에 다시 계산된다. IsOurFolder가 src 안의 파일을 보므로 src를 마지막에 지운다
 Type: filesandordirs; Name: "{app}\python"; Check: IsOurFolder
+Type: filesandordirs; Name: "{app}\src"; Check: IsOurFolder
 
 [Files]
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -93,7 +94,12 @@ begin
     SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
   begin
     Log('purge failed: ' + IntToStr(Code));
-    if not UninstallSilent then
+    { 조용한 제거는 창을 띄울 수 없다. 지운 것처럼 끝내지 않고 제거를 멈춘다(종료 코드가 0이 아님) }
+    if UninstallSilent then
+      RaiseException('검사 기록을 모두 지우지 못해 제거를 멈췄습니다: ' + Data);
+    if Code = 3 then
+      MsgBox('다른 곳으로 옮겨 연결해 둔 검사 기록은 지우지 않았습니다. 옮겨 둔 폴더는 직접 지우세요.', mbInformation, MB_OK)
+    else
       MsgBox('검사 기록을 모두 지우지 못했습니다. 남은 파일은 직접 지우세요.' + #13#10 + Data, mbError, MB_OK);
   end;
 end;

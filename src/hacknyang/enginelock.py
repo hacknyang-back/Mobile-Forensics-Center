@@ -61,6 +61,12 @@ def _record(text: str) -> dict[str, str]:
     return out
 
 
+def interpreter_version(env: Path) -> str | None:
+    cfg = env / "pyvenv.cfg"  # uv는 version_info, python -m venv는 version이라고 적는다
+    m = re.search(r"^version(?:_info)?\s*=\s*(\S+)", cfg.read_text("utf-8"), re.M) if cfg.is_file() else None
+    return m.group(1) if m else None
+
+
 def mvt_env(mvt_exe: Path) -> dict:
     """MVT uv 도구 환경의 패키지별 버전·RECORD 해시와, RECORD에 적힌 모든 파일의 해시 대조 결과.
     sha256은 '이름==버전 RECORD해시' 줄을 정렬해 묶은 값(환경 전체 지문), 파일이 하나라도 다르면 files_bad에 패키지 이름.
@@ -82,8 +88,7 @@ def mvt_env(mvt_exe: Path) -> dict:
             bad.append(name)
         pkgs[name] = {"version": meta.get("Version"), "record_sha256": sha256(rec)}
     py = osplat.venv_python(env)
-    pkgs["_interpreter"] = {"version": (env / "pyvenv.cfg").read_text("utf-8").split("version_info = ")[-1].split()[0]
-                            if (env / "pyvenv.cfg").is_file() else None, "record_sha256": sha256(py.resolve())}
+    pkgs["_interpreter"] = {"version": interpreter_version(env), "record_sha256": sha256(py.resolve())}
     agg = "".join(f"{n}=={p['version']} {p['record_sha256']}\n" for n, p in sorted(pkgs.items()))
     return {"sha256": hashlib.sha256(agg.encode()).hexdigest(), "packages": pkgs, "files_bad": bad}
 

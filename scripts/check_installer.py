@@ -3,13 +3,12 @@
 
     python scripts/check_installer.py dist/windows/HackNyang-MFC-Setup-<버전>-x64.exe
 
-이 PC의 사용자 폴더에 설치하고 검사 기록 폴더를 지우는 시험이라, 이미 MFC를 쓰는 PC에서는 시작하지 않는다."""
+이 PC의 사용자 폴더에 설치하고 검사 기록 폴더를 지우는 시험이라, GitHub 실행기가 아니거나 HackNyang 제품이 있는 PC에서는 시작하지 않는다."""
 
 from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -80,8 +79,10 @@ def cases() -> list[str]:
 
 def main() -> int:
     setup = Path(sys.argv[1]).resolve()
-    if APP.exists() or DATA.exists():
-        sys.exit("이미 MFC가 있는 PC입니다. 기록을 지키려고 시작하지 않습니다.")
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        sys.exit("설치와 삭제를 진짜로 하는 시험이라 GitHub의 일회용 Windows에서만 실행합니다.")
+    if APP.exists() or DATA.parent.exists():
+        sys.exit("이미 HackNyang 제품이 있는 PC입니다. 기록을 지키려고 시작하지 않습니다.")
     version = re.search(r"Setup-(.+)-x64", setup.name).group(1)
 
     step("조용한 설치", install(setup) == 0 and (APP / "src/hacknyang/winapp.py").is_file())
@@ -106,9 +107,11 @@ def main() -> int:
     p.wait(30)
     step("켜고 써도 설치 폴더에 새 파일이 생기지 않음", {x for x in APP.rglob("*")} == before)
 
-    stale = APP / "src/hacknyang/old_version_only.py"
-    stale.write_text("raise SystemExit\n", "utf-8")
-    step("덮어 설치(업데이트)하면 옛 파일이 사라지고 기록은 남음", install(setup) == 0 and not stale.exists() and cases() == kept)
+    stale = [APP / "src/hacknyang/old_version_only.py", APP / "python/Lib/site-packages/old_dependency.py"]
+    for f in stale:
+        f.write_text("raise SystemExit\n", "utf-8")
+    step("덮어 설치(업데이트)하면 옛 파일이 사라지고 기록은 남음",
+         install(setup) == 0 and not [f for f in stale if f.exists()] and cases() == kept)
 
     uninstall()
     step("제거하면 설치 폴더와 바로가기가 사라짐", wait(lambda: not APP.exists() and not MENU.exists()) and registered() == [])
@@ -117,10 +120,15 @@ def main() -> int:
     other = DATA.parent / "OtherProduct"
     other.mkdir()
     step("다시 설치하면 기록이 그대로", install(setup) == 0 and cases() == kept)
+    with (DATA / "busy.txt").open("w"):  # Python이 연 파일은 다른 프로그램이 지울 수 없다
+        uninstall("/DELETEDATA")
+        time.sleep(10)
+        step("기록을 다 지우지 못하면 제거를 멈춤", (APP / "unins000.exe").is_file() and DATA.exists())
     uninstall("/DELETEDATA")
     step("기록까지 지우라고 하면 지움", wait(lambda: not APP.exists() and not DATA.exists()))
     step("다른 제품 폴더는 그대로", other.is_dir())
-    shutil.rmtree(DATA.parent)
+    other.rmdir()
+    DATA.parent.rmdir()
     print("설치 시험을 모두 통과했습니다.")
     return 0
 

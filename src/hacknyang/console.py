@@ -173,7 +173,7 @@ ENGINE_INFO = {
 
 def engine_status() -> dict:
     """설치 엔진(실행 조회 버전 + SHA-256)을 engines.lock과 대조."""
-    inst = enginelock.installed()
+    inst = winsetup.installed() if osplat.IS_WINDOWS else enginelock.installed()
     lock = enginelock.load_lock()
     chk = enginelock.check(inst, lock)
     rows = []
@@ -185,7 +185,7 @@ def engine_status() -> dict:
                      "wheels": sum(1 for v in pk.values() if v.get("wheel_sha256"))})
     return {"rows": rows, "verified": chk["verified"], "unverified": chk["unverified"],
             "verified_at": chk["lock_verified_at"], "evidence": str(lock.get("evidence", "")),
-            "setup": winsetup.readiness(inst, lock) if osplat.IS_WINDOWS else None}
+            "setup": winsetup.readiness(inst, lock, enginelock.ioc_info()) if osplat.IS_WINDOWS else None}
 
 
 def trust() -> dict:
@@ -258,6 +258,8 @@ class Cached:
                 self.worker = threading.Thread(target=self._fill, daemon=True)
                 self.worker.start()
             self.worker.join(wait)
+            if self._stale():
+                return None  # 오래된 값을 지금 값처럼 보여 주지 않는다
         return self.value
 
     def _fill(self) -> None:

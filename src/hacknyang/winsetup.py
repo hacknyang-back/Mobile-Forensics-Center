@@ -1,7 +1,8 @@
 """Windows의 엔진 준비 상태와 안내. 상태만 보여 주고 내려받거나 설치하지 않는다.
 
-"공식 파일과 같음"과 "검증됨"은 다르다. 앞의 것은 engines.windows.sources.yaml(공식 배포처에서 받아 적은 버전·해시)과
-같다는 뜻이고, 뒤의 것은 회귀 시험을 통과해 engines.windows.lock에 적혔다는 뜻이다."""
+"공식 파일과 같음", "버전이 같음", "검증됨"은 서로 다르다. 앞의 것은 engines.windows.sources.yaml(공식 배포처에서 받아 적은 버전·해시)과
+같다는 뜻, 둘째는 버전만 같다는 뜻(MVT는 설치된 파일을 배포처와 대조하지 않는다),
+마지막은 회귀 시험을 통과해 engines.windows.lock에 적혔다는 뜻이다."""
 
 from __future__ import annotations
 
@@ -17,9 +18,9 @@ from . import enginelock, engines, osplat
 
 ROOT = Path(__file__).resolve().parents[2]  # 저장소 또는 설치 폴더(engines.windows.lock과 같은 곳)
 SOURCES = ROOT / "engines.windows.sources.yaml"
-LABEL = {"verified": "검증됨", "official": "공식 파일과 같음 · 회귀 시험 전", "unverified": "미검증 버전", "changed": "기록과 다름",
+LABEL = {"verified": "검증됨", "official": "공식 파일과 같음 · 회귀 시험 전", "same_version": "버전이 같음 · 회귀 시험 전", "unverified": "미검증 버전", "changed": "기록과 다름",
          "too_old": "버전이 낮음", "broken": "실행되지 않음", "missing": "없음"}
-USABLE = ("verified", "official", "unverified")
+USABLE = ("verified", "official", "same_version", "unverified")
 NAME = {"adb": "ADB (Android Platform-Tools)", "androidqf": "AndroidQF", "mvt": "MVT"}
 
 
@@ -33,13 +34,30 @@ def show(p: Path) -> str:
     return s.replace(str(Path.home()), "%USERPROFILE%")
 
 
+def _pinned(src: dict) -> dict[str, str]:
+    """안내하는 MVT 설치 목록의 꾸러미 이름과 버전."""
+    return dict(re.findall(r"^([a-z0-9-]+)==(\S+)", (ROOT / src["requirements"]).read_text("utf-8"), re.M))
+
+
+def installed(paths: dict[str, Path] | None = None) -> dict[str, dict]:
+    """enginelock.installed에 adb.exe 옆 파일의 해시를 더한다(adb.exe가 실행될 때 함께 불려 온다)."""
+    inst = enginelock.installed(paths)
+    here = (paths or engines.engine_paths())["adb"].parent
+    names = yaml.safe_load(SOURCES.read_text("utf-8"))["adb"]["beside"]
+    inst["adb"]["beside"] = {n: enginelock.sha256(here / n) for n in names}
+    return inst
+
+
 def _state(key: str, got: dict, src: dict, verified: bool) -> str:
     if key == "mvt":
         if got["version"] is None:
             return "missing" if not got.get("packages") else "broken"
         if got.get("files_bad"):
             return "changed"
-        return "verified" if verified else "official" if got["version"] == src["version"] else "unverified"
+        if verified:
+            return "verified"
+        have = {n: p.get("version") for n, p in got["packages"].items() if not n.startswith("_") and n not in ("pip", "setuptools", "wheel")}
+        return "same_version" if have == _pinned(src) else "unverified"
     if not got["sha256"]:
         return "missing"
     if got["version"] is None:
@@ -49,7 +67,7 @@ def _state(key: str, got: dict, src: dict, verified: bool) -> str:
     if verified:
         return "verified"
     if src.get("sha256") and got["version"] == src["version"]:
-        return "official" if got["sha256"] == src["sha256"] else "changed"
+        return "official" if got["sha256"] == src["sha256"] and got.get("beside") == src["beside"] else "changed"
     return "unverified"
 
 
@@ -69,13 +87,15 @@ def _steps(src: dict, tools: str, checked: str) -> dict[str, list[str]]:
                 f'"{tools}\\mvt\\Scripts\\python.exe" -m pip install --require-hashes --only-binary :all: '
                 f'-r "{show(ROOT / src["mvt"]["requirements"])}"',
                 "파일 하나하나의 SHA-256을 확인하며 설치하고, 하나라도 다르면 설치되지 않습니다.",
-                "침해 지표(IOC)는 검사할 때 자동으로 받지 않습니다. 설치 뒤 직접 받습니다: "
+                "그다음 아래 '침해 지표'도 받아야 준비가 끝납니다."],
+        "ioc": ["MVT는 알려진 스파이웨어의 흔적 목록(침해 지표, IOC)과 비교해 찾습니다. 목록이 없으면 아무것도 찾지 못합니다.",
+                "검사할 때 자동으로 받지 않습니다. MVT를 설치한 뒤 명령 프롬프트에서 실행합니다(인터넷 필요).",
                 f'"{tools}\\mvt\\Scripts\\mvt-android.exe" download-iocs'],
     }
 
 
-def readiness(inst: dict[str, dict], lock: dict) -> dict:
-    """설치된 엔진의 상태와, 없거나 문제일 때 할 일."""
+def readiness(inst: dict[str, dict], lock: dict, ioc: dict) -> dict:
+    """설치된 엔진과 침해 지표의 상태, 없거나 문제일 때 할 일. ioc는 enginelock.ioc_info()."""
     src = yaml.safe_load(SOURCES.read_text("utf-8"))
     ok = enginelock.check(inst, lock)["engines"]
     tools = show(osplat.data_root() / "tools")
@@ -89,7 +109,9 @@ def readiness(inst: dict[str, dict], lock: dict) -> dict:
                      "where": tools + where[k], "url": src[k].get("url") or src[k]["page"],
                      "bad": [str(x)[:60] for x in inst[k].get("files_bad", [])][:5] if st == "changed" else [],
                      "steps": [] if st in USABLE else steps[k]})
-    return {"engines": rows, "ready": all(r["usable"] for r in rows), "checked_at": src["checked_at"]}
+    has = bool(ioc.get("indicators"))
+    return {"engines": rows, "ready": has and all(r["usable"] for r in rows), "checked_at": src["checked_at"],
+            "ioc": {"ok": has, "count": ioc.get("indicators") or 0, "updated": ioc.get("updated"), "steps": [] if has else steps["ioc"]}}
 
 
 # ---------------------------------------------------------------- 다른 프로그램의 adb

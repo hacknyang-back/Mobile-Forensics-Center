@@ -69,6 +69,8 @@ def purge() -> int:
         print("작업 폴더가 다른 곳을 가리키고 있어 지우지 않았습니다.")
         return 1
     left = []
+    # 기록을 다른 드라이브로 옮기고 연결해 둔 경우: 연결만 지워지므로 '모두 지움'이 아니다. links는 MFC가 만든 별명이라 뺀다
+    moved = [p for p in root.iterdir() if p.name != "links" and (p.is_junction() or p.is_symlink())]
 
     def unlock(fn, path, _exc):
         try:
@@ -81,9 +83,13 @@ def purge() -> int:
         print(f"지우지 못한 항목이 {len(left)}개 있습니다. 다른 프로그램이 쓰고 있는지 확인하세요.")
         return 1
     try:
-        root.parent.rmdir()  # 다른 HackNyang 제품이 쓰고 있으면 비어 있지 않아 남는다
+        if not root.parent.is_junction():  # 연결이면 다른 제품이 그 길로 자료를 쓰고 있을 수 있다
+            root.parent.rmdir()  # 다른 HackNyang 제품이 쓰고 있으면 비어 있지 않아 남는다
     except OSError:
         pass
+    if moved:
+        print(f"다른 곳으로 옮겨 연결해 둔 폴더({', '.join(p.name for p in moved)})의 자료는 남아 있습니다. 직접 지우세요.")
+        return 3
     return 0
 
 

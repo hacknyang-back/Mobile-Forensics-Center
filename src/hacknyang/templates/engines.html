@@ -22,7 +22,13 @@
     <p><a href="{{ e.url }}" rel="noreferrer noopener" target="_blank">공식 배포처 열기</a></p>{% endif %}
   </div>
   {% endfor %}
-  <p class="muted">공식 배포처 확인일 {{ eng.setup.checked_at }}. MFC는 엔진을 자동으로 내려받지 않습니다. "공식 파일과 같음"은 배포처의 파일과 같다는 뜻이고, 검사 결과까지 시험했다는 뜻인 "검증됨"과 다릅니다.</p>
+  {% set i = eng.setup.ioc %}
+  <div class="setup">
+    <h3>침해 지표(IOC) <span class="pill {{ 's0' if i.ok else 's4' }}">{{ '있음' if i.ok else '없음' }}</span></h3>
+    <p class="muted">지표 {{ i.count|num }}개{% if i.ok %} · 갱신일 {{ i.updated or '확인 불가' }}{% endif %}</p>
+    {% if i.steps %}<ol>{% for s in i.steps %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
+  </div>
+  <p class="muted">공식 배포처 확인일 {{ eng.setup.checked_at }}. MFC는 엔진을 자동으로 내려받지 않습니다. "공식 파일과 같음"은 배포처의 파일과 같다는 뜻, "버전이 같음"은 버전 번호만 맞춰 보았다는 뜻입니다. 둘 다 검사 결과까지 시험했다는 뜻인 "검증됨"과 다릅니다.</p>
 </section>
 {% endif %}
 <section class="card">

@@ -7,6 +7,9 @@ adb:
   url: https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip
   zip_sha256: 89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d  # Google 저장소 목록의 SHA-1과도 대조함
   sha256: bae5ce98846b19caa74a34900850caa8b21d01976932b2ad83baeb5de5651aee  # zip 안의 adb.exe
+  beside:  # adb.exe가 함께 불러오는 파일
+    AdbWinApi.dll: ed20abfb8b423029a2278d3947c1a1235774afd1b0e0e08405591e6f1d237a49
+    AdbWinUsbApi.dll: ac658211ac7991ce581f4f2efff86358abdca8eb1bc0f38d7686cbf4215f7c1f
 androidqf:
   version: null  # Windows에서 쓸 수 있는 정식판이 아직 없다
   minimum: 1.8.4

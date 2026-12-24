@@ -118,6 +118,17 @@ WIN_HOME_RE = re.compile(r"""(?:\b[A-Za-z]:|/[a-z])(\\\\|\\|/)Users\1[^\\/"'\s;,
 SID_RE = re.compile(r"S-1-5-21(?:-\d+){3,}")  # Windows 계정 번호
 
 
+NAME_FLAGS = re.IGNORECASE if osplat.IS_WINDOWS else 0  # Windows는 계정 이름과 경로의 대소문자를 구분하지 않는다
+
+
+def _home_forms() -> list[str]:
+    """Windows 홈 경로의 세 가지 모양(JSON의 겹친 역슬래시, 보통, 빗금). 이름에 빈칸이 있어도 통째로 찾게. Linux는 비어 있다."""
+    if not osplat.IS_WINDOWS:
+        return []
+    h = str(Path.home())
+    return [re.escape(x) for x in (h.replace("\\", "\\\\"), h, h.replace("\\", "/"))]
+
+
 class Masker:
     """증거 파일의 개인·환경 값을 가린다. 같은 사설 IP는 같은 이름(<lan-1>…)으로 바꿔 읽을 수 있게 둔다."""
 
@@ -135,6 +146,8 @@ class Masker:
     def __call__(self, s: str) -> str:
         for x in self.secrets:
             s = s.replace(x, "<token>")
+        for h in _home_forms():
+            s = re.sub(h, "~", s, flags=re.IGNORECASE)
         s = s.replace(str(Path.home()), "~")
         s = re.sub(r"/home/[^/\s\"',;)]+", "~", s)
         s = SID_RE.sub("<sid>", WIN_HOME_RE.sub("~", s))
@@ -142,7 +155,7 @@ class Masker:
         s = MAC_RE.sub("<mac>", s)
         for word, tag in ((self.host, "<host>"), (self.user, "<user>")):
             if word and len(word) >= 3:
-                s = re.sub(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", tag, s)
+                s = re.sub(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", tag, s, flags=NAME_FLAGS)
         return s
 
 
@@ -150,7 +163,7 @@ def leaks(s: str, names: bool = True) -> list[str]:
     """가려지지 않은 값 종류. 비어 있어야 공개(화면·저장소)할 수 있다. names=False면 이 PC의 계정·호스트 이름은 보지 않는다."""
     out = []
     s = s.replace("<user>", "").replace("<host>", "")  # Masker가 넣은 표시. 계정 이름이 'user'면 노출로 잘못 걸린다
-    if "/home/" in s or str(Path.home()) in s or WIN_HOME_RE.search(s):
+    if "/home/" in s or str(Path.home()) in s or WIN_HOME_RE.search(s) or any(re.search(h, s, re.IGNORECASE) for h in _home_forms()):
         out.append("홈 경로")
     if SID_RE.search(s):
         out.append("계정 SID")
@@ -159,7 +172,7 @@ def leaks(s: str, names: bool = True) -> list[str]:
     if MAC_RE.search(s):
         out.append("MAC 주소")
     for word, name in ((socket.gethostname(), "호스트 이름"), (getpass.getuser(), "사용자 이름")) if names else ():
-        if word and len(word) >= 3 and re.search(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", s):
+        if word and len(word) >= 3 and re.search(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", s, NAME_FLAGS):
             out.append(name)
     return out
 
@@ -756,7 +769,8 @@ def _defender() -> dict:
 
 
 def w_malware(cx: Ctx) -> dict:
-    """엔진 폴더만 Defender로 검사. -DisableRemediation: 찾아도 지우지 않고 알리기만 한다."""
+    """엔진 폴더만 Defender로 검사. -DisableRemediation: 찾아도 지우지 않고 알리기만 한다.
+    이 PC에 없는 엔진이 있으면 통과가 아니라 일부만 검사(PARTIAL)다."""
     targets, missing = _engine_targets()
     if not targets:
         return blocked(None, "이 PC에 검사할 엔진이 없습니다")
@@ -774,8 +788,8 @@ def w_malware(cx: Ctx) -> dict:
     if any(r["exit_code"] not in (0, 2) for r in rows):
         return blocked(ver, "Defender 검사가 끝나지 않았습니다." + skipped)
     bad = [r["engine"] for r in rows if r["exit_code"]]  # 2: 위협이 있거나 검사 오류. 어느 쪽이든 깨끗하다고 하지 않는다
-    return result(ver, not bad, f"엔진 파일 {files}개({', '.join(targets)}): " + (f"확인 필요 {', '.join(bad)}." if bad else "위협 없음.") + skipped,
-                  files=files, infected=len(bad))
+    return result(ver, not bad and not missing, f"엔진 파일 {files}개({', '.join(targets)}): " + (f"확인 필요 {', '.join(bad)}." if bad else "위협 없음.") + skipped,
+                  status="PARTIAL" if missing and not bad else None, files=files, infected=len(bad), scanned=len(targets), engines=len(targets) + len(missing))
 
 
 def tamper_is_caught(acq: Path, manifest: Path) -> bool:
@@ -811,6 +825,12 @@ def w_integrity(cx: Ctx) -> dict:
                   f"{after.get('mismatch')}, 한 글자 바꾼 사본 {'찾아냄' if caught else '찾지 못함'}. 실제 휴대폰 자료로는 확인하지 않음", files=i.get("files"))
 
 
+def listeners(netstat: str, port: int) -> list[str]:
+    """netstat -ano 출력에서 이 포트를 기다리는 TCP 줄(IPv4와 IPv6)."""
+    rows = [ln.split()[:4] for ln in netstat.splitlines() if ln.split()[:1] == ["TCP"]]
+    return [" ".join(r) for r in rows if len(r) == 4 and r[1].endswith(f":{port}") and r[2].endswith(":0")]
+
+
 def w_access(cx: Ctx) -> dict:
     ver = first_line([str(VENV_BIN / "pytest"), "--version"])
     a = _pytest(cx, "pytest-access-out.xml", ["tests/security", "tests/test_web.py", "tests/test_winapp.py", "-k",
@@ -821,8 +841,8 @@ def w_access(cx: Ctx) -> dict:
     root = _synthetic_root(cx.raw)
     with dashboard(root) as (port, token):
         cx.mask.secrets.append(token or "")
-        net = run([str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "netstat.exe"), "-ano", "-p", "TCP"], 60).stdout
-    mine = [" ".join(ln.split()[:4]) for ln in net.splitlines() if re.search(rf":{port}\s", ln) and ln.split()[2].endswith(":0")]
+        net = run([str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "netstat.exe"), "-ano"], 60).stdout
+    mine = listeners(net, port)
     local_only = bool(mine) and all(ln.split()[1] == f"127.0.0.1:{port}" for ln in mine)
     case = next((p for p in sorted(root.iterdir()) if (p / "summary.json").is_file()), None) if root.is_dir() else None
     if case is None:
@@ -876,9 +896,9 @@ def _commit() -> str:
 
 def write(checks: list[dict], path: Path | None = None) -> None:
     tests = next((c for c in checks if c["id"] == "input"), {}).get("data", {})
+    failed = (tests.get("failures") or 0) + (tests.get("errors") or 0) if tests or not osplat.IS_WINDOWS else None  # 안 돌린 것은 '실패 0'이 아니다
     doc = {"generator": "hacknyang trust verify", "updated": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"),
-           "commit": _commit(), "tests": {"passed": tests.get("passed"), "failed": (tests.get("failures") or 0)
-                                         + (tests.get("errors") or 0)},
+           "commit": _commit(), "tests": {"passed": tests.get("passed"), "failed": failed},
            "checks": checks, "digest": digest(checks), "detection": DETECTION, "limits": LIMITS}
     head = ("# 자동 생성: hacknyang trust verify. 손으로 고치지 않는다(digest가 checks와 맞지 않으면 테스트 실패).\n"
             "# 원본 출력: ~/HackNyangLab/security/trust-<UTC>/, 가린 증거: docs/security/evidence/\n")
@@ -903,7 +923,12 @@ def cmd_verify(cases_root: Path | None, connect: str | None, only: list[str] | N
         if cid not in only:
             if cid in prev:
                 out.append({**prev[cid], **meta})  # 결과·날짜는 유지, 표준 매핑은 현재 정의로
-            continue
+                continue
+            if not osplat.IS_WINDOWS:
+                continue
+            if cid not in UNSUPPORTED:  # 빠진 검사를 말없이 숨기지 않는다
+                out.append({**meta, **result(None, False, "아직 실행하지 않았습니다.", status="NOT RUN"), "date": "-", "evidence": [], "external": None})
+                continue
         print(f"[{cid}] {meta['tool']} 실행 중…", flush=True)
         for old in prev.get(cid, {}).get("evidence", []):
             (EVIDENCE_DIR / old["file"]).unlink(missing_ok=True)

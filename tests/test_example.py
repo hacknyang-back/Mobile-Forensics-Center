@@ -81,7 +81,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(osplat, "IS_WINDOWS", True)
     monkeypatch.setattr(web, "device_status", lambda connect, props=False: {"ok": False, "text": "없음", "devices": [], "target": None})
     monkeypatch.setattr(console, "engine_status", lambda: {"rows": [], "verified": False, "unverified": ["adb"], "verified_at": "",
-                                                          "evidence": "", "setup": {"ready": False, "engines": [], "checked_at": "2026-12-25"}})
+                                                          "evidence": "", "setup": {"ready": False, "engines": [], "checked_at": "2026-12-25",
+                                                                                      "ioc": {"ok": False, "count": 0, "updated": None, "steps": []}}})
     monkeypatch.setattr(winsetup, "other_adb", lambda: None)
     root = tmp_path / "cases"
     root.mkdir()

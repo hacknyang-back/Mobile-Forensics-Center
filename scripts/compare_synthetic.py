@@ -12,9 +12,11 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 
 import yaml
@@ -23,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / "tests" / "fixtures" / "synthetic-result.json"
 FIXTURE = ROOT / "tests" / "fixtures" / "dryrun-synthetic"
 WINDOWS = os.name == "nt"
+PATCH = "2026-11-05"  # 합성 자료에 적힌 보안 패치 날짜
 
 
 def install(env: Path) -> Path:
@@ -41,6 +44,28 @@ def install(env: Path) -> Path:
     return bin_dir / ("mvt-android.exe" if WINDOWS else "mvt-android")
 
 
+RECENT = (date.today() - timedelta(days=20)).isoformat()
+IOC = {"type": "bundle", "id": "bundle--00000000-0000-4000-8000-000000000000", "objects": [
+    {"type": "malware", "id": "malware--00000000-0000-4000-8000-000000000001", "name": "HackNyang synthetic"},
+    {"type": "indicator", "id": "indicator--00000000-0000-4000-8000-000000000002", "created": "2026-01-01T00:00:00Z",
+     "pattern": "[app:id='com.example.never.installed']"},
+    {"type": "relationship", "id": "relationship--00000000-0000-4000-8000-000000000003", "relationship_type": "indicates",
+     "source_ref": "indicator--00000000-0000-4000-8000-000000000002", "target_ref": "malware--00000000-0000-4000-8000-000000000001"}]}
+
+
+def fresh_fixture(dst: Path) -> Path:
+    """합성 자료의 사본. 보안 패치 날짜를 늘 '20일 전'으로 바꾼다(고정 날짜면 90일 뒤부터 결과가 저절로 달라진다)."""
+    shutil.copytree(FIXTURE, dst)
+    sums = dst / "acquisition" / "hashes.csv"
+    text = sums.read_text("utf-8")
+    for f in (dst / "acquisition" / "getprop.txt", dst / "adb" / "prop_ro.build.version.security_patch.txt"):
+        old = hashlib.sha256(f.read_bytes()).hexdigest()
+        f.write_text(f.read_text("utf-8").replace(PATCH, RECENT), "utf-8", newline="\n")
+        text = text.replace(old, hashlib.sha256(f.read_bytes()).hexdigest())
+    sums.write_text(text, "utf-8", newline="\n")
+    return dst
+
+
 def summarize(case: Path) -> dict:
     """운영체제나 시각에 따라 달라지는 값(케이스 ID, 시각, 버전 문자열)은 빼고 비교할 값만."""
     s = json.loads((case / "summary.json").read_text("utf-8"))
@@ -51,7 +76,7 @@ def summarize(case: Path) -> dict:
             data = json.loads(p.read_text("utf-8"))
             if p.name == "aqf_log_timestamps.json":  # 로그 파일의 수정 시각(내려받은 시각)과 이 PC의 시간대가 들어간다 → 파일 이름만
                 data = sorted(row["path"].replace("\\", "/").rsplit("/", 1)[-1] for row in data)
-            text = json.dumps(data, ensure_ascii=False, sort_keys=True)
+            text = json.dumps(data, ensure_ascii=False, sort_keys=True).replace(RECENT, "@RECENT@")
             mvt[p.name] = hashlib.sha256(text.encode()).hexdigest()
     return {"overall": s["overall"], "stages": {k: v.get("status") for k, v in s["stages"].items() if k != "engines"},
             "alerts": s["stages"]["mvt"].get("alerts"), "counts": {k: v for k, v in n["counts"].items() if v},
@@ -60,8 +85,11 @@ def summarize(case: Path) -> dict:
 
 def analyse(mvt: Path) -> dict:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        (Path(td) / "mvtdata" / "indicators").mkdir(parents=True)  # 지표가 0개면 대조가 아니므로, 맞지 않는 지표 하나를 둔다
+        (Path(td) / "mvtdata" / "indicators" / "synthetic.stix2").write_text(json.dumps(IOC), "utf-8")
+        fixture = fresh_fixture(Path(td) / "fixture")
         env = {**os.environ, "HACKNYANG_MVT": str(mvt), "MVT_DATA_FOLDER": str(Path(td) / "mvtdata"), "PYTHONUTF8": "1"}
-        r = subprocess.run([sys.executable, "-m", "hacknyang.scan", "scan", "--dry-run", "--fixture", str(FIXTURE), "--consent",
+        r = subprocess.run([sys.executable, "-m", "hacknyang.scan", "scan", "--dry-run", "--fixture", str(fixture), "--consent",
                             "--cases-root", str(Path(td) / "cases")], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=600)
         if r.returncode:
             sys.exit(f"검사 실패(rc {r.returncode})\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
