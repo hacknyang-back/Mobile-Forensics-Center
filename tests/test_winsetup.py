@@ -150,6 +150,7 @@ def test_device_message_mentions_other_adb_only_on_windows_without_a_phone(monke
     assert "hint" not in console.devices(None)
 
 
+@pytest.mark.skipif(not WINDOWS, reason="Windows 화면")
 def test_missing_adb_points_to_engine_page(monkeypatch, tmp_path):
     monkeypatch.setenv("HACKNYANG_ADB", str(tmp_path / "adb.exe"))
     monkeypatch.setattr(osplat, "IS_WINDOWS", True)

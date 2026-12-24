@@ -100,6 +100,16 @@ flowchart LR
 > [!NOTE]
 > **촬영 조건:** Android 에뮬레이터(AVD, Google `sdk_gphone64_x86_64`, Android 17, 보안 패치 2026-08-05)를 네트워크 ADB로 검사한 케이스(`20261210-021932-b926fd`, 개인정보 없음)를 콘솔(`127.0.0.1`)에 띄우고, 읽기 전용 GET으로 받은 페이지를 헤드리스 Firefox 130(창 폭 1440px)으로 촬영했습니다. 접속 토큰은 주소에 넣지 않았고(쿠키), 시리얼은 콘솔이 앞 두 글자만 남기고 가리며, ADB 키 지문·IP·홈 경로는 화면에 나오지 않음을 페이지 HTML 검사와 눈으로 확인했습니다. PNG 메타데이터는 지웠습니다. 검사 결과 화면은 "자세히 보기"를 펼친 상태입니다. 다크 모드·420px·빈 상태 화면과 리디자인 전후 비교는 [`docs/ui/`](docs/ui/README.md)에 있습니다.
 
+### Windows판
+
+| 처음 시작 | 개요(예제) |
+|---|---|
+| <img src="docs/screenshots/windows-guide.jpg" alt="처음 시작: 예제 검사 단추와 그림이 있는 7단계 안내" width="420"> | <img src="docs/screenshots/windows-overview.jpg" alt="개요: 예제 자료라는 안내, 판정, 지금 할 일" width="420"> |
+| **엔진 준비** | **Trust Center** |
+| <img src="docs/screenshots/windows-engines.jpg" alt="엔진 준비: 도구마다 있고 없음, 받는 곳, 둘 곳" width="420"> | <img src="docs/screenshots/windows-trust.jpg" alt="Windows용 Trust Center: 7가지 중 5가지 통과, 3가지 지원하지 않음" width="420"> |
+
+> Windows판 화면은 2026-12-25에 예제 자료로 찍었습니다. 실제 휴대폰 결과가 아닙니다.
+
 ## 아키텍처
 
 ```mermaid

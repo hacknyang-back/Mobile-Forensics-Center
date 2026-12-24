@@ -76,6 +76,8 @@ def summarize(case: Path) -> dict:
             data = json.loads(p.read_text("utf-8"))
             if p.name == "aqf_log_timestamps.json":  # 로그 파일의 수정 시각(내려받은 시각)과 이 PC의 시간대가 들어간다 → 파일 이름만
                 data = sorted(row["path"].replace("\\", "/").rsplit("/", 1)[-1] for row in data)
+            if isinstance(data, list):  # MVT는 폴더를 읽은 순서대로 적는데, 그 순서는 운영체제마다 다르다 → 내용만 비교
+                data = sorted(data, key=lambda row: json.dumps(row, ensure_ascii=False, sort_keys=True))
             text = json.dumps(data, ensure_ascii=False, sort_keys=True).replace(RECENT, "@RECENT@")
             mvt[p.name] = hashlib.sha256(text.encode()).hexdigest()
     return {"overall": s["overall"], "stages": {k: v.get("status") for k, v in s["stages"].items() if k != "engines"},

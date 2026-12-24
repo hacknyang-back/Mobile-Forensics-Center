@@ -1,0 +1,5 @@
+# 비밀이 아니라 Google이 공개한 adb DLL의 SHA-256이다. 파일 이름의 "Api"와 긴 16진수 때문에 키로 잘못 걸린다(2026-12-25 확인)
+0db8e34c28bf6463cd05faf600a35ca2c4e84240:engines.windows.sources.yaml:generic-api-key:11
+0db8e34c28bf6463cd05faf600a35ca2c4e84240:engines.windows.sources.yaml:generic-api-key:12
+engines.windows.sources.yaml:generic-api-key:11
+engines.windows.sources.yaml:generic-api-key:12

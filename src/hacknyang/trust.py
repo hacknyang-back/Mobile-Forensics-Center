@@ -718,7 +718,7 @@ SDDL_OK = {"OW", "SY", "BA", "CO"}  # 소유자, SYSTEM, 관리자, 만든 사�
 
 def _powershell(script: str, path: Path | None = None) -> str:
     """고정 스크립트만 실행한다. 경로는 명령에 섞지 않고 환경변수로 넘긴다."""
-    env = {**os.environ, "HN_PATH": str(path or "")}
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"} | {"HN_PATH": str(path or "")}  # PowerShell 7의 모듈이 섞이지 않게
     r = run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + script],
             300, env=env, encoding="utf-8")
     return r.stdout if r.returncode == 0 else ""

@@ -6,7 +6,7 @@ import pytest
 from fakes import WINDOWS
 from fastapi.testclient import TestClient
 
-from hacknyang import console, enginelock, osplat, trust, web, winsetup
+from hacknyang import console, enginelock, trust, web, winsetup
 
 only_windows = pytest.mark.skipif(not WINDOWS, reason="Windows판")
 ROOT = Path(__file__).resolve().parents[2]
@@ -120,9 +120,9 @@ def test_repo_record_exists_and_every_result_is_explained():
     assert all(c["result"] for c in t["checks"]) and json.dumps(t, ensure_ascii=False, default=str)
 
 
+@only_windows
 @pytest.mark.parametrize("text", [r"C:\\Users\\Hong Gildong\\hn", "C:/Users/Hong Gildong/hn", r"c:\users\hong gildong\hn", r"by HONG GILDONG on x"])
 def test_account_names_with_a_space_are_fully_masked(text, monkeypatch):
-    monkeypatch.setattr(osplat, "IS_WINDOWS", True)
     monkeypatch.setattr(trust.Path, "home", lambda: PureWindowsPath(r"C:\Users\Hong Gildong"))
     monkeypatch.setattr(trust.getpass, "getuser", lambda: "Hong Gildong")
     assert trust.leaks(text)
@@ -162,3 +162,17 @@ def test_malware_check_is_not_a_pass_when_an_engine_is_missing(tmp_path, tdir, m
 def test_ipv6_listener_is_noticed():
     net = "  TCP    127.0.0.1:8765   0.0.0.0:0   LISTENING   1\n  TCP    [::]:8765   [::]:0   LISTENING   2\n  UDP    0.0.0.0:8765   *:*   3\n"
     assert trust.listeners(net, 8765) == ["TCP 127.0.0.1:8765 0.0.0.0:0 LISTENING", "TCP [::]:8765 [::]:0 LISTENING"]
+
+
+@only_windows
+def test_powershell_does_not_inherit_modules_of_another_version(monkeypatch):
+    """PowerShell 7에서 켜면 7의 모듈 경로를 물려받아 Get-Acl이 실행되지 않는다(GitHub의 Windows에서 실패)."""
+    seen = {}
+
+    def run(args, timeout, **kw):
+        seen.update(kw["env"])
+        return trust.subprocess.CompletedProcess(args, 0, "", "")
+    monkeypatch.setenv("PSModulePath", r"C:\Program Files\PowerShell\7\Modules")
+    monkeypatch.setattr(trust, "run", run)
+    trust._powershell("x")
+    assert seen and "PSMODULEPATH" not in {k.upper() for k in seen}
