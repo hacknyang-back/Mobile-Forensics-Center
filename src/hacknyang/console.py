@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -236,8 +237,31 @@ class Cached:
 
     def __init__(self, fn, ttl: float = 600):
         self.fn, self.ttl, self.at, self.value = fn, ttl, 0.0, None
+        self.lock, self.worker, self.failed = threading.Lock(), None, False
+
+    def _stale(self) -> bool:
+        return self.value is None or time.monotonic() - self.at > self.ttl
 
     def get(self):
-        if self.value is None or time.monotonic() - self.at > self.ttl:
-            self.value, self.at = self.fn(), time.monotonic()
+        with self.lock:  # 뒤에서 조회 중이면 그 결과를 기다려 함께 쓴다
+            if self._stale():
+                self.value, self.at = self.fn(), time.monotonic()
+            return self.value
+
+    def soon(self, wait: float = 0.3):
+        """오래 기다리지 않고 지금 있는 값. 없으면 뒤에서 조회를 시작하고 None(화면은 '확인하는 중')."""
+        if self.failed:  # 실패를 '확인하는 중'으로 감추지 않는다 → 바로 조회해 오류를 드러낸다
+            self.failed = False
+            return self.get()
+        if self._stale():
+            if self.worker is None or not self.worker.is_alive():
+                self.worker = threading.Thread(target=self._fill, daemon=True)
+                self.worker.start()
+            self.worker.join(wait)
         return self.value
+
+    def _fill(self) -> None:
+        try:
+            self.get()
+        except Exception:  # noqa: BLE001 — 다음 soon()이 같은 오류를 다시 일으켜 보여 준다
+            self.failed = True

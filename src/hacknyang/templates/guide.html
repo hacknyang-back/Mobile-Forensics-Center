@@ -22,6 +22,7 @@
 {% endmacro %}
 
 {% block title %}처음 시작 · HackNyang MFC{% endblock %}
+{% block refresh %}{% if not eng %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block body %}
 {{ U.head("처음 시작", "휴대폰을 연결해서 검사하고, 결과를 읽고, 다시 안전하게 되돌리는 순서입니다.") }}
 <section class="card">
@@ -40,13 +41,13 @@
 {% call(pic) step(1, "검사 도구 준비하기") %}{% if pic %}
 <svg class="pic" viewBox="0 0 260 200" aria-hidden="true">
   {% for name, key in [("ADB", "adb"), ("AndroidQF", "androidqf"), ("MVT", "mvt")] %}{% set y = 14 + loop.index0 * 60 %}
-  {% set e = eng.setup.engines|selectattr("key", "equalto", key)|first if eng.setup and eng.setup.engines else none %}
+  {% set e = eng.setup.engines|selectattr("key", "equalto", key)|first if eng and eng.setup and eng.setup.engines else none %}
   <rect class="{{ 'row done' if e and e.usable else 'row' }}" x="30" y="{{ y }}" width="200" height="50" rx="10"/><text class="ttl" x="48" y="{{ y + 22 }}">{{ name }}</text>
-  <text class="sub" x="48" y="{{ y + 39 }}">{{ '준비됨' if e and e.usable else '준비 필요' }}</text>
+  <text class="sub" x="48" y="{{ y + 39 }}">{{ '확인하는 중' if not eng else ('준비됨' if e and e.usable else '준비 필요') }}</text>
   {% if e and e.usable %}<path class="tick" d="M200 {{ y + 25 }} l6 6 l11 -12"/>{% endif %}
   {% endfor %}
 </svg>{% else %}
-<p>{% if eng.setup and eng.setup.ready %}{{ U.state(true, "준비가 끝났습니다.") }}{% else %}{{ U.state(false, "아직 준비되지 않은 도구가 있습니다.") }}{% endif %}</p>
+<p>{% if not eng %}도구가 있는지, 공식 파일과 같은지 확인하는 중입니다. 20초쯤 걸립니다.{% elif eng.setup and eng.setup.ready %}{{ U.state(true, "준비가 끝났습니다.") }}{% else %}{{ U.state(false, "아직 준비되지 않은 도구가 있습니다.") }}{% endif %}</p>
 <p>MFC는 도구 세 개를 순서대로 실행합니다. 무엇을 어디서 받아 어디에 두는지는 <a href="/engines">엔진</a> 화면에 있습니다. MFC가 대신 내려받지는 않습니다.</p>
 {% endif %}{% endcall %}
 

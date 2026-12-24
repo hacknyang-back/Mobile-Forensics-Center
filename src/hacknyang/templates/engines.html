@@ -2,8 +2,12 @@
 {% import "_ui.html" as U %}
 
 {% block title %}엔진 · HackNyang MFC{% endblock %}
+{% block refresh %}{% if not eng %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block body %}
 {{ U.head("엔진", "설치된 검사 도구가 검증된 버전 그대로인지 확인합니다.") }}
+{% if not eng %}
+<section class="card"><p>도구가 있는지, 공식 파일과 같은지 확인하는 중입니다. 파일 하나하나의 해시를 보기 때문에 20초쯤 걸립니다. 끝나면 이 화면이 저절로 바뀝니다.</p></section>
+{% else %}
 {% if eng.setup %}
 <section class="card">
   <div class="card-head"><h2>엔진 준비</h2><form method="post" action="/engines/refresh"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="btn secondary">다시 확인</button></form></div>
@@ -48,4 +52,5 @@
     <li><code>hacknyang engines verify --golden &lt;AVD 케이스&gt; --positive &lt;설치된 앱&gt; [--live-case &lt;같은 엔진으로 한 AVD 검사&gt;]</code>로 회귀 시험합니다. 통과할 때만 engines.lock이 갱신됩니다.</li>
   </ol>
 </section>
+{% endif %}
 {% endblock %}

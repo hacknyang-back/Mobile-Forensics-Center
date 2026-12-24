@@ -211,6 +211,8 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         return p if p.is_dir() else None
 
     engine_cache = console.Cached(console.engine_status)
+    # Windows는 백신이 파일을 열 때마다 검사해 엔진 확인이 20초쯤 걸린다 → 기다리는 동안 '확인하는 중'을 보여 준다
+    engine_now = engine_cache.soon if osplat.IS_WINDOWS else engine_cache.get
     idle = {"ok": None, "text": "검사 중에는 기기를 조회하지 않습니다(ADB·AndroidQF 병렬 금지)", "devices": [], "target": None}
 
     def nav_page(name: str, nav: str, **kw) -> HTMLResponse:
@@ -226,7 +228,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
             cases = [c for c in every if c["mode"] == "example"]
         analyzed = [c for c in cases if c["analyzed"]]
         latest = load_normalized(casemod.resolve_case(root, analyzed[0]["id"])) if analyzed else None
-        eng = engine_cache.get()
+        eng = engine_now()
         return nav_page("overview.html", "overview", device=dev, cases=cases[:5], latest=latest, demo=demo, guide=osplat.IS_WINDOWS,
                         total=len(cases), last=cases[0]["time"] if cases else None,
                         ioc=console.ioc_status(), eng=eng, trend=console.trend(cases))
@@ -239,7 +241,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     if osplat.IS_WINDOWS:
         @app.get("/guide")
         def guide():
-            eng = engine_cache.get()
+            eng = engine_now()
             cases = list_cases(root)
             return nav_page("guide.html", "guide", eng=eng, examples=[c["id"] for c in cases if c["mode"] == "example"][::-1])
 
@@ -300,7 +302,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
 
     @app.get("/engines")
     def engines_page():
-        return nav_page("engines.html", "engines", eng=engine_cache.get(),
+        return nav_page("engines.html", "engines", eng=engine_now(),
                         other_adb=winsetup.other_adb() if osplat.IS_WINDOWS else None)
 
     @app.post("/engines/refresh")
@@ -313,7 +315,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
 
     @app.get("/trust")
     def trust_page():
-        return nav_page("trust.html", "trust", t=console.trust(), eng=engine_cache.get(), ioc=console.ioc_status())
+        return nav_page("trust.html", "trust", t=console.trust(), eng=engine_now(), ioc=console.ioc_status())
 
     @app.get("/trust/evidence/{name}")
     def trust_evidence(name: str):

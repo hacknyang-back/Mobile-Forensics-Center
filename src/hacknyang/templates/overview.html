@@ -3,6 +3,7 @@
 
 {% import "_findings.html" as F %}
 {% block title %}개요 · HackNyang MFC{% endblock %}
+{% block refresh %}{% if not eng %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block body %}
 {% call U.head("개요") %}<a class="btn" href="/new">{{ U.icon("radar") }}새 검사</a>{% endcall %}
 {% if demo %}<p class="notice warn demo"><b>예제 자료로 보여 주는 화면입니다.</b> 실제 휴대폰을 한 번 검사하면 예제는 이 화면에서 빠집니다. <a href="/guide">처음 시작으로 돌아가기</a></p>{% endif %}
@@ -24,9 +25,9 @@
     <span class="t-s">{{ latest.case_id if latest else '분석된 검사가 없습니다' }}</span></a>
   <a class="kpi {{ 'lv-orange' if ioc.stale }}" href="/rules"><span class="t-k">{{ U.icon("database") }}IOC 갱신일</span><span class="t-v">{{ ioc.updated or '확인 불가' }}</span>
     <span class="t-s">{% if ioc.stale %}<b>{{ ioc.age_days if ioc.age_days is not none else '?' }}일 경과 — 갱신 필요</b>{% else %}{{ ioc.age_days }}일 전, 고유 지표 {{ ioc.unique|num }}개{% endif %}</span></a>
-  <a class="kpi {{ 'lv-green' if eng.verified else 'lv-red' }}" href="/engines"><span class="t-k">{{ U.icon("cpu") }}엔진 검증</span>
-    <span class="t-v">{{ '검증됨' if eng.verified else '미검증 버전' }}</span>
-    <span class="t-s">{{ ('engines.lock ' ~ eng.verified_at) if eng.verified else eng.unverified|join(', ') }}</span></a>
+  <a class="kpi {{ ('lv-green' if eng.verified else 'lv-red') if eng }}" href="/engines"><span class="t-k">{{ U.icon("cpu") }}엔진 검증</span>
+    <span class="t-v">{{ ('검증됨' if eng.verified else '미검증 버전') if eng else '확인하는 중' }}</span>
+    <span class="t-s">{{ (('engines.lock ' ~ eng.verified_at) if eng.verified else eng.unverified|join(', ')) if eng else '도구 파일의 해시를 확인합니다' }}</span></a>
 </div>
 <div class="grid2">
 <section class="card">

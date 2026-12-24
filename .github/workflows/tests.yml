@@ -27,3 +27,31 @@ jobs:
       - run: pip install uv
       - run: uv sync --frozen
       - run: uv run --frozen pytest -q -rs
+
+  windows-installer:
+    # 설치 파일을 만들고, 깨끗한 Windows에서 설치 → 켜기 → 업데이트 → 제거까지 해 본다
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install uv
+      - name: 설치 파일 만들기 (Inno Setup은 실행기에 들어 있는 것을 쓴다)
+        run: python scripts/build_windows.py --iscc "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+      - name: 설치, 켜기, 업데이트, 제거
+        run: python scripts/check_installer.py (Get-ChildItem dist/windows/HackNyang-MFC-Setup-*.exe).FullName
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-installer
+          path: |
+            dist/windows/*.exe
+            dist/windows/*.sha256
+            dist/windows/*.log
+          if-no-files-found: ignore

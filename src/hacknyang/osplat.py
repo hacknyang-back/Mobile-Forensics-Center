@@ -49,6 +49,10 @@ def configure_environment() -> None:
         os.environ.pop("TMPDIR", None)
         # Windows는 실행 파일을 PATH보다 현재 폴더에서 먼저 찾는다 → 내려받기 폴더의 가짜 파일이 실행되지 않게 끈다
         os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+        # 자식 Python(검사, MVT)이 다른 프로그램의 Python 설정이나 사용자 폴더의 꾸러미, 현재 폴더를 끌어오지 않게
+        for k in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP"):
+            os.environ.pop(k, None)
+        os.environ["PYTHONNOUSERSITE"] = os.environ["PYTHONSAFEPATH"] = "1"
 
 
 # ---------------------------------------------------------------- 경로

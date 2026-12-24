@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_ui.html" as U %}
 {% block title %}Trust Center · HackNyang MFC{% endblock %}
+{% block refresh %}{% if not eng %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block body %}
 {% set by = {} %}{% for c in t.checks %}{% set _ = by.update({c.id: c}) %}{% endfor %}
 {{ U.head("Trust Center", "HackNyang MFC가 스스로를 어떻게 검사했는지 공개합니다. 모두 명령이 자동으로 만든 결과입니다.") }}
@@ -14,7 +15,7 @@
     <span class="t-v">{% if net and net.status != 'BLOCKED' %}{{ net.data.ours }}건{% else %}미측정{% endif %}</span><span class="t-s">TShark·strace 측정(AVD)</span></div>
   {% set mal = by.get('malware') %}
   <div class="kpi {{ 'lv-green' if mal and mal.ok else 'lv-orange' }}"><span class="t-k">{{ U.icon("shield-alert") }}엔진 악성코드</span><span class="t-v">{% if mal and mal.status != 'BLOCKED' %}{{ mal.data.infected }}건{% else %}미측정{% endif %}</span><span class="t-s">ClamAV</span></div>
-  <div class="kpi {{ 'lv-green' if eng.verified else 'lv-red' }}"><span class="t-k">{{ U.icon("cpu") }}엔진 검증</span><span class="t-v">{{ '검증됨' if eng.verified else '미검증' }}</span><span class="t-s">engines.lock {{ eng.verified_at }}</span></div>
+  <div class="kpi {{ ('lv-green' if eng.verified else 'lv-red') if eng }}"><span class="t-k">{{ U.icon("cpu") }}엔진 검증</span><span class="t-v">{{ ('검증됨' if eng.verified else '미검증') if eng else '확인하는 중' }}</span><span class="t-s">engines.lock {{ eng.verified_at if eng }}</span></div>
   <div class="kpi"><span class="t-k">{{ U.icon("eye") }}외부 검증</span><span class="t-v">없음</span><span class="t-s">제3자 인증·침투 테스트 받지 않음</span></div>
 </div>
 <section class="card">

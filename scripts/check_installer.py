@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""설치 파일을 진짜로 설치하고, 켜 보고, 업데이트하고, 제거해 본다. GitHub의 Windows 실행기 전용.
+
+    python scripts/check_installer.py dist/windows/HackNyang-MFC-Setup-<버전>-x64.exe
+
+이 PC의 사용자 폴더에 설치하고 검사 기록 폴더를 지우는 시험이라, 이미 MFC를 쓰는 PC에서는 시작하지 않는다."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+import winreg
+from pathlib import Path
+
+LOCAL = Path(os.environ["LOCALAPPDATA"])
+APP = LOCAL / "Programs" / "HackNyang MFC"
+DATA = LOCAL / "HackNyang" / "MFC"
+MENU = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/HackNyang MFC.lnk"
+UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+QUIET = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+PY = [str(APP / "python" / "python.exe"), "-I", "-X", "utf8", "-m"]
+
+
+def step(text: str, ok: bool = True) -> None:
+    print(("통과: " if ok else "실패: ") + text, flush=True)
+    if not ok:
+        sys.exit(1)
+
+
+def wait(cond, seconds: int = 60) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.5)
+    return cond()
+
+
+def registered() -> list[str]:
+    """이 사용자 계정의 '설치된 앱' 목록에서 MFC 항목의 버전."""
+    out = []
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL) as k:
+        for i in range(winreg.QueryInfoKey(k)[0]):
+            with winreg.OpenKey(k, winreg.EnumKey(k, i)) as s:
+                try:
+                    if winreg.QueryValueEx(s, "DisplayName")[0] == "HackNyang MFC":
+                        out.append(winreg.QueryValueEx(s, "DisplayVersion")[0])
+                except OSError:
+                    pass
+    return out
+
+
+def install(setup: Path) -> int:
+    return subprocess.run([str(setup), *QUIET, f"/LOG={setup.parent / 'install.log'}"], timeout=600).returncode
+
+
+def uninstall(*extra: str) -> int:
+    # 제거 프로그램은 자기 복사본을 임시 폴더에서 실행하고 먼저 끝난다 → 폴더가 사라지는 것으로 확인
+    return subprocess.run([str(APP / "unins000.exe"), *QUIET, *extra], timeout=600).returncode
+
+
+def start() -> tuple[subprocess.Popen, str]:
+    p = subprocess.Popen([*PY, "hacknyang.winapp", "--no-browser"], cwd=APP, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+    for line in p.stdout:
+        if m := re.search(r"http://127\.0\.0\.1:\d+/\?token=\S+", line):
+            return p, m.group(0)
+    step("켜기", False)
+    raise SystemExit(1)
+
+
+def cases() -> list[str]:
+    return sorted(p.name for p in (DATA / "cases").glob("2*-*")) if (DATA / "cases").is_dir() else []
+
+
+def main() -> int:
+    setup = Path(sys.argv[1]).resolve()
+    if APP.exists() or DATA.exists():
+        sys.exit("이미 MFC가 있는 PC입니다. 기록을 지키려고 시작하지 않습니다.")
+    version = re.search(r"Setup-(.+)-x64", setup.name).group(1)
+
+    step("조용한 설치", install(setup) == 0 and (APP / "src/hacknyang/winapp.py").is_file())
+    step("시작 메뉴 바로가기", MENU.is_file())
+    step(f"설치된 앱 목록에 {version}", registered() == [version])
+    step("엔진은 들어 있지 않음", not [p for p in APP.rglob("*") if re.fullmatch(r"(adb|androidqf|mvt-android).*\.exe", p.name)])
+    before = {p for p in APP.rglob("*")}
+
+    p, url = start()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+    with opener.open(url, timeout=60) as r:
+        step("첫 화면", r.status == 200 and "처음 시작" in r.read().decode())
+    with opener.open(url.split("?")[0] + "guide", timeout=60) as r:
+        step("처음 시작 안내", "USB 디버깅 끄기" in r.read().decode())
+    step("예제 검사", subprocess.run([*PY, "hacknyang.scan", "example"], cwd=APP, timeout=300).returncode == 0 and len(cases()) == 2)
+    kept = cases()
+
+    uninstall()
+    time.sleep(10)  # 종료 코드는 임시 폴더의 복사본 결과가 아닐 수 있어 파일로 확인
+    step("켜진 채로는 제거되지 않음", {x for x in APP.rglob("*")} == before and MENU.is_file())
+    p.kill()
+    p.wait(30)
+    step("켜고 써도 설치 폴더에 새 파일이 생기지 않음", {x for x in APP.rglob("*")} == before)
+
+    stale = APP / "src/hacknyang/old_version_only.py"
+    stale.write_text("raise SystemExit\n", "utf-8")
+    step("덮어 설치(업데이트)하면 옛 파일이 사라지고 기록은 남음", install(setup) == 0 and not stale.exists() and cases() == kept)
+
+    uninstall()
+    step("제거하면 설치 폴더와 바로가기가 사라짐", wait(lambda: not APP.exists() and not MENU.exists()) and registered() == [])
+    step("조용히 제거해도 검사 기록은 남음", cases() == kept)
+
+    other = DATA.parent / "OtherProduct"
+    other.mkdir()
+    step("다시 설치하면 기록이 그대로", install(setup) == 0 and cases() == kept)
+    uninstall("/DELETEDATA")
+    step("기록까지 지우라고 하면 지움", wait(lambda: not APP.exists() and not DATA.exists()))
+    step("다른 제품 폴더는 그대로", other.is_dir())
+    shutil.rmtree(DATA.parent)
+    print("설치 시험을 모두 통과했습니다.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
