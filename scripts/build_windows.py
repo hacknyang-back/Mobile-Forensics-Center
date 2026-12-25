@@ -25,7 +25,7 @@ PYTHON = "3.12.16"
 ENV = {k: v for k, v in os.environ.items() if k not in ("UV_PYTHON_PREFERENCE", "VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME")}
 APP_PREFIXES = ("src/hacknyang/", "rules/", "docs/security/windows/")
 APP_FILES = ("engines.windows.lock", "engines.windows.sources.yaml", "engines.windows.mvt-requirements.txt",
-             "docs/security/trust.windows.yaml", "installer/windows/mfc.ico")
+             "docs/security/trust.windows.yaml", "installer/windows/mfc.ico", "LICENSE", "NOTICE", "BRAND.md")
 # 화면 없는 서버에 필요 없는 것: 시험 묶음, tkinter, C 개발 파일, pip(venv가 쓰는 ensurepip은 남긴다 — MVT 설치 안내에 필요)
 PRUNE = ("include", "libs", "tcl", "Scripts", "Lib/test", "Lib/idlelib", "Lib/tkinter", "Lib/turtledemo", "Lib/lib2to3",
          "Lib/turtle.py", "Lib/site-packages")

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 변경
+- 라이선스를 **Apache-2.0**으로 정함(`LICENSE`, `NOTICE`). HackNyang 이름과 고양이 그림은 이 라이선스에 들어 있지 않음(`BRAND.md`). 설치 폴더에도 함께 놓임.
+- 버전 태그를 올리기 전에 기록, 시험, 보안 점검을 확인하는 문을 추가함([HackNyang Dev Kit](https://github.com/hacknyang-back/HackNyang-Dev-Kit) v0.1.0). 검사 기능은 바뀌지 않음. 자세한 내용은 `docs/devlog/license-and-gate.md`.
+
 ## [0.2.1] — 2026-12-25
 
 > **실제 휴대폰에서는 아직 확인하지 않았습니다.** 에뮬레이터(Linux판, v0.1.0)와 합성 자료로만 확인했습니다.

@@ -34,6 +34,7 @@
 | UI 리디자인 | 9개 화면·보고서, 다크 모드, 420px 모바일, 글꼴·아이콘 내장. 기존 보안 테스트는 고치지 않고 통과. 전후 캡처 [`docs/ui/`](docs/ui/README.md) | VERIFIED (AVD 자료, 헤드리스 Firefox) |
 | v0.1.0 | 첫 버전 태그, wheel·sdist·SBOM·체크섬 빌드 스크립트. 표준 매핑 정정과 UI 리디자인은 태그 이후 변경([Unreleased](CHANGELOG.md)) | VERIFIED (AVD) + synthetic |
 | v0.2.1 | Linux판의 거짓 안심 3가지 수정, 두 판의 판정 코드 통합([기록](docs/devlog/v0.2.1-shared-verdict.md)) | VERIFIED (synthetic, Ubuntu와 Windows) |
+| 라이선스와 발행 문(다음 버전에 함께) | Apache-2.0, 섞인 부품 확인, `git gate`([기록](docs/devlog/license-and-gate.md)) | 문은 임시 저장소에서 확인. 새 설치 파일은 UNVERIFIED |
 
 ## 2. 남은 일 (실기기 없이 가능)
 

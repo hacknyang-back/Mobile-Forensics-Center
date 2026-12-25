@@ -146,7 +146,8 @@ def test_purge_refuses_a_redirected_data_folder(tmp_path, monkeypatch):
 def test_bundle_has_what_the_app_needs_and_nothing_private():
     files = set(script("build_windows").app_files())
     need = {"src/hacknyang/winapp.py", "src/hacknyang/templates/guide.html", "src/hacknyang/example_data/before/mvt/alerts.json",
-            "rules/analysis.yaml", "engines.windows.lock", "engines.windows.sources.yaml", "engines.windows.mvt-requirements.txt"}
+            "rules/analysis.yaml", "engines.windows.lock", "engines.windows.sources.yaml", "engines.windows.mvt-requirements.txt",
+            "LICENSE", "NOTICE", "BRAND.md"}
     assert need <= files, need - files
     bad = [f for f in files if f.startswith(("tests/", ".", "scripts/", "docs/phase")) or "local" in f.lower() or f == "CLAUDE.md"
            or f.endswith((".exe", ".zip")) or "adb.exe" in f]

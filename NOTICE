@@ -1,0 +1,29 @@
+HackNyang MFC (Mobile Forensics Center)
+Copyright 2026 HackNyang
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The HackNyang name, the product and character names and the HackNyang cat artwork
+are not licensed under the Apache License. See BRAND.md.
+
+MFC does not contain the examination engines. ADB (Android SDK Platform-Tools),
+AndroidQF and MVT with its indicators are installed by the user from their official
+sources, run as separate programs and keep their own terms. AndroidQF and MVT are
+under the MVT License 1.1, which allows use only with the consent of the data owner.
+
+Third-party components in this repository keep their own licenses:
+
+- Pretendard Variable 1.3.9 (text font) - SIL Open Font License 1.1
+    Copyright (c) 2021 Kil Hyung-jin, https://github.com/orioncactus/pretendard
+    File:         src/hacknyang/static/fonts/PretendardVariable.woff2 (unmodified)
+    License text: src/hacknyang/static/licenses/Pretendard-OFL.txt
+
+- Lucide 0.468.0 (icons) - ISC License; the icons that Lucide took from Feather - MIT License
+    Copyright (c) Lucide Contributors 2022, https://github.com/lucide-icons/lucide
+    Copyright (c) 2013-2022 Cole Bemis (Feather)
+    File:         src/hacknyang/templates/_ui.html
+    License text: src/hacknyang/static/licenses/Lucide-ISC.txt
+
+The Windows installer also contains CPython with its libraries, and FastAPI, Uvicorn,
+Jinja2, PyYAML, Pydantic and the packages they use (MIT, BSD, Apache-2.0 and PSF
+licenses). Their license texts are in THIRD-PARTY-NOTICES.txt in the install folder.
