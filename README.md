@@ -4,7 +4,7 @@
   <p><strong>Mobile Forensics Center</strong></p>
   <p>Android 기기를 공개 포렌식 도구(ADB · AndroidQF · MVT)로 검사하고, 결과를 쉬운 말로 정리해 이 컴퓨터 안에서만 보여 주는 검사 콘솔</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.2.2-C43BF5" alt="v0.2.2">
+    <img src="https://img.shields.io/badge/version-v0.2.3-C43BF5" alt="v0.2.3">
     <img src="https://img.shields.io/badge/Ubuntu-22.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04">
     <img src="https://img.shields.io/badge/Windows-10_%7C_11-0078D4" alt="Windows 10, 11">
     <img src="https://img.shields.io/badge/Python-3.12_(uv)-3776AB?logo=python&logoColor=white" alt="Python 3.12, uv">

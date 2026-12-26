@@ -8,10 +8,12 @@ import re
 from pathlib import Path
 
 from . import case as casemod
-from .analyze import COMPONENT_RE, PACKAGE_RE
+from .analyze import COMPONENT_RE, PACKAGE_RE, failed_queries
 
 PERMS = {"accessibility_services": "accessibility", "notification_listeners": "notification",
          "device_policy": "admin"}
+QUERIES = {"third": "packages_third_party", **{k: f for f, k in PERMS.items()}}
+UNKNOWN = "확인하지 못함"
 MAX_TEXT = 8 * 1024 * 1024
 
 
@@ -20,6 +22,18 @@ def _text(case: Path, name: str) -> str | None:
     if not p.is_file() or p.stat().st_size > MAX_TEXT:
         return None
     return p.read_text("utf-8", "replace")
+
+
+def unknown(case: Path) -> set[str]:
+    """조회가 실패했거나 성공했는지 알 수 없는 항목."""
+    try:
+        failed = failed_queries(json.loads(casemod.safe_join(case, "summary.json").read_text("utf-8")))
+    except (OSError, ValueError):
+        failed = None
+    if failed is None:
+        return set(QUERIES)
+    out = {k for k, query in QUERIES.items() if query in failed or _text(case, query) is None}
+    return set(QUERIES) if "third" in out else out  # 접근성 등은 '사용자 앱만' 거르므로 앱 목록이 있어야 한다
 
 
 def raw(case: Path) -> dict:
@@ -59,7 +73,7 @@ def hn(case: Path) -> dict | None:
 
 def diff(a: set | None, b: set | None) -> dict:
     if a is None or b is None:
-        return {"error": "조회 결과 없음"}
+        return {"error": UNKNOWN}
     return {"added": sorted(b - a), "removed": sorted(a - b)}
 
 
@@ -67,12 +81,21 @@ def compare(before: Path, after: Path) -> dict:
     ra, rb, ha, hb = raw(before), raw(after), hn(before), hn(after)
     if ha is None or hb is None:
         return {"error": "분석 결과가 없는 케이스가 있습니다", "all_agree": False}
-    report: dict = {"third_party_count": {"raw": [len(ra["third"] or ()), len(rb["third"] or ())],
-                                          "hacknyang": [len(ha["third"] or ()), len(hb["third"] or ())]}}
-    for k in ("third", "accessibility", "notification", "admin"):
+    ua, ub = unknown(before), unknown(after)
+
+    def count(found: dict, lost: set) -> int | None:
+        return None if "third" in lost else len(found["third"] or ())
+    report: dict = {"third_party_count": {"raw": [count(ra, ua), count(rb, ub)],
+                                          "hacknyang": [count(ha, ua), count(hb, ub)]},
+                    "unknown": sorted(ua | ub), "disagree": False}
+    for k in QUERIES:
+        if k in ua | ub:
+            report[k] = {"raw": {"error": UNKNOWN}, "hacknyang": {"error": UNKNOWN}, "agree": False}
+            continue
         r, h = diff(ra[k], rb[k]), diff(ha[k], hb[k])
         report[k] = {"raw": r, "hacknyang": h, "agree": r == h}
+        report["disagree"] = report["disagree"] or r != h
     report["after"] = {"ioc_test": hb["ioc_test"], "ioc_real": hb["ioc_real"], "verdict": hb["verdict"],
                        "malicious_status": hb["malicious_status"]}
-    report["all_agree"] = all(report[k]["agree"] for k in ("third", "accessibility", "notification", "admin"))
+    report["all_agree"] = all(report[k]["agree"] for k in QUERIES)
     return report

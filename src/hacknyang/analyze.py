@@ -177,11 +177,25 @@ def _third_party(c: Ctx) -> dict[str, str]:
     return third
 
 
-def apps(c: Ctx) -> None:
+def failed_queries(summary) -> set[str] | None:
+    """실패한 ADB 조회 이름. 성공했는지 알 수 없으면(ADB 단계 기록이 없음) None.
+    실패한 조회도 빈 결과 파일을 남기므로, 파일만 보면 '없음'으로 읽힌다."""
+    try:
+        adb = summary["stages"]["adb"]
+        failed = set(adb.get("failed") or ())
+        return failed if failed or adb["status"] == "ok" else None
+    except (KeyError, TypeError, AttributeError):
+        return None
+
+
+def apps(c: Ctx, summary: dict) -> None:
     raw = c.text("adb/packages_third_party.txt")
     if raw is None:
         return c.fail("앱 목록", "adb/packages_third_party.txt", "사용자 앱 목록이 없습니다")
     third = _third_party(c)
+    failed = failed_queries(summary)
+    if "packages_third_party" in (failed or ()) or (failed is None and not third):
+        return c.fail("앱 목록", "adb/packages_third_party.txt", "앱 목록 조회가 실패해 확인하지 못했습니다. 앱이 없다는 뜻이 아닙니다")
     trusted = set(c.rules["trusted_installers"])
     lines = raw.splitlines()
     # 01 문서 616행 "전체·사용자 설치 앱, 설치 주체" — 변화 탐지(TC-DET-02)의 기준 목록
@@ -368,7 +382,7 @@ def analyze(case: Path, rules: dict | None = None) -> Normalized:
     dev = [Device()]
     for name, fn in (("검사 단계", lambda: stages(c, summary)), ("기기 정보", lambda: dev.append(device(c))),
                      ("설정", lambda: settings(c)),
-                     ("앱", lambda: apps(c)), ("권한", lambda: permissions(c)), ("MVT", lambda: mvt(c, summary)),
+                     ("앱", lambda: apps(c, summary)), ("권한", lambda: permissions(c)), ("MVT", lambda: mvt(c, summary)),
                      ("무결성", lambda: integrity(c, summary)), ("고정 항목", lambda: fixed(c))):
         try:
             fn()

@@ -11,7 +11,9 @@
 {% if r.error %}<p class="notice warn">{{ r.error }}</p>{% else %}
 <section class="card">
   <h2>달라진 항목</h2>
-  <p>{{ U.state(r.all_agree, 'ADB 원본과 HackNyang 결과가 같은 변화를 보입니다.' if r.all_agree else 'ADB 원본과 HackNyang 결과가 다릅니다. 분석 누락 가능성을 확인하세요.') }}</p>
+  {% if r.unknown %}<p class="notice warn">조회에 실패해 <b>확인하지 못한</b> 항목이 있습니다. 그 항목은 앱이나 권한이 지워졌다고 볼 수 없습니다. 휴대폰을 연결해 다시 검사하세요.</p>{% endif %}
+  {% if r.disagree %}<p>{{ U.state(False, 'ADB 원본과 HackNyang 결과가 다릅니다. 분석 누락 가능성을 확인하세요.') }}</p>
+  {% elif not r.unknown %}<p>{{ U.state(True, 'ADB 원본과 HackNyang 결과가 같은 변화를 보입니다.') }}</p>{% endif %}
   <div class="scroll"><table class="stack">
     <thead><tr><th>항목</th><th>ADB 원본</th><th>HackNyang 결과</th><th>일치</th></tr></thead>
     <tbody>{% for k, label in [("third", "사용자 설치 앱"), ("accessibility", "접근성 서비스"), ("notification", "알림 접근"), ("admin", "기기 관리자")] %}
@@ -19,7 +21,7 @@
     <tr><td><b>{{ label }}</b></td>
       <td data-label="ADB 원본"><span>{% if row.raw.error %}{{ row.raw.error }}{% else %}추가 {{ names(row.raw.added) }}<br>제거 {{ names(row.raw.removed) }}{% endif %}</span></td>
       <td data-label="HackNyang"><span>{% if row.hacknyang.error %}{{ row.hacknyang.error }}{% else %}추가 {{ names(row.hacknyang.added) }}<br>제거 {{ names(row.hacknyang.removed) }}{% endif %}</span></td>
-      <td data-label="일치"><span><span class="pill {{ 's0' if row.agree else 's1' }}">{{ '예' if row.agree else '아니요' }}</span></span></td></tr>
+      <td data-label="일치"><span><span class="pill {{ 's5' if k in r.unknown else ('s0' if row.agree else 's1') }}">{{ '확인 못 함' if k in r.unknown else ('예' if row.agree else '아니요') }}</span></span></td></tr>
     {% endfor %}</tbody>
   </table></div>
 </section>
@@ -27,7 +29,7 @@
   <h2>변경 후 요약</h2>
   <table><tbody>
     <tr><th>요약 판정</th><td>{{ LEVELS[r.after.verdict] if r.after.verdict in LEVELS else '-' }}</td></tr>
-    <tr><th>사용자 설치 앱 수</th><td>원본 {{ r.third_party_count.raw|join(' → ') }}, HackNyang {{ r.third_party_count.hacknyang|join(' → ') }}</td></tr>
+    <tr><th>사용자 설치 앱 수</th><td>{% for who, label in [("raw", "원본"), ("hacknyang", "HackNyang")] %}{{ label }} {% for x in r.third_party_count[who] %}{{ "확인하지 못함" if x is none else x }}{% if not loop.last %} → {% endif %}{% endfor %}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
     <tr><th>실제 IOC 일치</th><td>{{ r.after.ioc_real }}건, 악성 판정 항목 {{ r.after.malicious_status|length }}건</td></tr>
     <tr><th>테스트 IOC 일치</th><td>{{ r.after.ioc_test|length }}종(실제 탐지 아님)</td></tr>
   </tbody></table>

@@ -215,6 +215,21 @@ def test_compare_validation_and_result(con):
     assert "com.example.newapp" in t and "같은 변화" in t
 
 
+def test_compare_page_says_unknown_when_a_query_failed(con):
+    client, root, *_ = con
+    a = add_case(root, "20261201-100000-aaaaaa")
+    b = add_case(root, "20261205-100000-bbbbbb", adb={"packages_third_party.txt": ""})
+    s = json.loads((b / "summary.json").read_text())
+    s["stages"]["adb"] = {"status": "partial", "failed": ["packages_third_party"]}
+    (b / "summary.json").write_text(json.dumps(s))
+    for c in (a, b):
+        write(c, analyze(c))
+    t = client.get("/cases/compare?a=20261201-100000-aaaaaa&b=20261205-100000-bbbbbb").text
+    assert "확인하지 못함" in t and "지워졌다고 볼 수 없습니다" in t
+    assert "com.example.screenreader" not in t and "com.example.mdm" not in t
+    assert "같은 변화" not in t and "분석 누락" not in t
+
+
 # ---------------------------------------------------------------- 탐지 규칙·IOC
 
 # Windows 파일 이름에는 <>가 올 수 없어 &로 이스케이프를 본다

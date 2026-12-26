@@ -1,8 +1,8 @@
-# 프로젝트 상태 — HackNyang MFC v0.2.2
+# 프로젝트 상태 — HackNyang MFC v0.2.3
 
 기준일 2026-12-26. 상세 근거: [보안 검증 결과표](docs/security/verification.md) · [검증 요약](docs/security/run-summary.md) · [엔진 버전](docs/versions.md) · [변경 이력](CHANGELOG.md)
 
-**요약:** v0.2.0에서 Windows판을 더했고, v0.2.1에서 Linux판의 거짓 안심 3가지를 고쳐 두 판이 같은 판정 코드를 씁니다. v0.2.2는 마스코트만 바꿨습니다. **실제 휴대폰에서는 아직 확인하지 않았습니다.** Linux판은 에뮬레이터(AVD)와 합성 자료로, Windows판은 합성 자료로만 확인했습니다. 실기기 미션 A~D는 테스트 기기를 확보할 때까지 보류합니다. 다음에 할 일은 [로드맵](ROADMAP.md), 휴대폰이 생기면 할 일은 [TO_VERIFY](docs/TO_VERIFY.md)에 있습니다.
+**요약:** v0.2.0에서 Windows판을 더했고, v0.2.1에서 Linux판의 거짓 안심 3가지를 고쳐 두 판이 같은 판정 코드를 씁니다. v0.2.2는 마스코트만 바꿨고, v0.2.3은 조회가 실패한 검사와 비교할 때 "제거"라고 하던 것을 고쳤습니다. **실제 휴대폰에서는 아직 확인하지 않았습니다.** Linux판은 에뮬레이터(AVD)와 합성 자료로, Windows판은 합성 자료로만 확인했습니다. 실기기 미션 A~D는 테스트 기기를 확보할 때까지 보류합니다. 다음에 할 일은 [로드맵](ROADMAP.md), 휴대폰이 생기면 할 일은 [TO_VERIFY](docs/TO_VERIFY.md)에 있습니다.
 
 ## 0. Windows판 (v0.2.0)
 
@@ -36,6 +36,7 @@
 | v0.2.1 | Linux판의 거짓 안심 3가지 수정, 두 판의 판정 코드 통합([기록](docs/devlog/v0.2.1-shared-verdict.md)) | VERIFIED (synthetic, Ubuntu와 Windows) |
 | 라이선스와 발행 문(v0.2.2에 함께) | Apache-2.0, 섞인 부품 확인, `git gate`([기록](docs/devlog/license-and-gate.md)) | 문은 임시 저장소에서 확인 |
 | v0.2.2 | 마스코트 트레이스(그림, 이름, 아이콘, 화면 사진). 판정 패널의 옛 얼굴을 없앰([기록](docs/devlog/v0.2.2-trace.md)) | VERIFIED (synthetic: 예제 화면을 Edge로 보고 확인, 자동 시험). 아이콘을 설치한 PC에서 보는 것은 UNVERIFIED |
+| v0.2.3 | 조회가 실패한 검사와의 비교, 검사 결과의 앱 목록을 "확인하지 못함"으로([기록](docs/devlog/v0.2.3-failed-query.md)) | VERIFIED (synthetic). 실제 연결 끊김은 UNVERIFIED |
 
 ## 2. 남은 일 (실기기 없이 가능)
 
