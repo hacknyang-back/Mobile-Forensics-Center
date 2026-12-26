@@ -1,6 +1,7 @@
 """화면이 실제보다 좋게 말하지 않는다(v0.2.4). 합성 자료와 가짜 엔진만."""
 import json
 import re
+import shutil
 
 import pytest
 from fakes import WINDOWS, fake_exe
@@ -15,6 +16,7 @@ from test_analyze import OK_STAGES, by_id, make_case
 
 PORT, TOKEN = 8765, "t0k3n-synthetic"
 BASE = f"http://127.0.0.1:{PORT}"
+IOC = {"updated": "2026-12-09T00:00:00+00:00", "age_days": 1, "stale": False, "indicators": 5, "unique": 5}
 
 
 @pytest.fixture
@@ -23,6 +25,7 @@ def fakes(monkeypatch, tmp_path):
         monkeypatch.setenv(f"HACKNYANG_{var}", fake_exe(name))
     monkeypatch.setenv("FAKE_AQF_SCENARIO", "normal")
     monkeypatch.setenv("FAKE_MVT_SCENARIO", "none")
+    monkeypatch.setattr(scan.enginelock, "ioc_info", lambda: dict(IOC))
     return tmp_path
 
 
@@ -191,6 +194,7 @@ def profile(tmp_path, version, status="ok", mode="device"):
     s = summary(mode=mode, stages=st)
     if status is None:
         s["stages"].pop("androidqf")
+        s["stages"]["device"] = {"status": "failed", "reason": "no single authorized device"}
     t = web.render_report(analyze(make_case(tmp_path, summary=s)))
     return re.search(r"AndroidQF 수집 프로필</th><td>(.*?)</td>", t, re.S).group(1)
 
@@ -272,3 +276,130 @@ def test_step_classes_are_not_used_elsewhere():
     css = (web.STATIC / "app.css").read_text("utf-8")
     for name in ("done", "now", "fail", "notrun"):
         assert f"li.{name}" in css and not re.search(rf"(?:^|[\s,}}])\.{name}\b", css, re.M), name
+
+
+# ------------------------------------------------ 고친 뒤 다시 본 검토에서 나온 것
+
+def test_one_broken_case_does_not_hide_the_others(client, tmp_path, monkeypatch):
+    good = analyzed_case(tmp_path)
+    bad = good.parent / "20261211-000000-abcdef"
+    shutil.copytree(good, bad)
+    (bad / "summary.json").write_text("[" * 200_000, "utf-8")
+    for path in ("/", "/cases", "/reports", f"/cases/{bad.name}"):
+        assert client.get(path).status_code == 200, path
+
+    def locked(self, rel):
+        raise PermissionError(13, "locked")
+    monkeypatch.setattr(web.analyze.Ctx, "text", locked)
+    monkeypatch.setattr(web.analyze.Ctx, "json", locked)
+    assert good.name in client.get("/cases").text
+
+
+def test_reanalyzed_broken_scan_is_still_the_latest(client, tmp_path):
+    old = analyzed_case(tmp_path)
+    newer = tmp_path / "cases" / "20261210-000000-abcdef"  # summary.json을 쓰기 전에 멈춘 검사
+    for d in ("adb", "report"):
+        (newer / d).mkdir(parents=True)
+    write(newer, analyze(newer))
+    t = client.get("/").text
+    assert f'href="/cases/{newer.name}"><span class="t-k">' in t and "2회" in t, old.name
+
+
+def test_report_admits_when_it_cannot_know(tmp_path):
+    s = summary(stages={"storage": {"status": "failed", "reason": "ENOSPC"}})  # 수집 뒤 저장하다 멈추면 수집 기록이 없다
+    s["stages"].pop("androidqf")
+    assert "알 수 없음" in web.how_collected(analyze(make_case(tmp_path, summary=s)))
+
+
+def test_failed_collection_does_not_describe_a_method(tmp_path):
+    """시작도 못 한 경우(엔진 없음, Windows의 1.8.3)와 하다가 멈춘 경우를 결과만 보고 나눌 수 없다."""
+    t = profile(tmp_path, "1.8.3", "failed")
+    assert "자동 응답" not in t and "백업 없음" not in t
+
+
+def test_odd_engine_version_does_not_break_the_report(tmp_path):
+    assert "버전을 확인하지 못함" in profile(tmp_path, 5)
+
+
+def test_limit_does_not_push_out_the_failed_stage(tmp_path):
+    s = summary(overall="failed", stages={"adb": CAPPED, "mvt": {"status": "failed", "reason": "timeout"}})
+    n = analyze(make_case(tmp_path, {
+        "packages_third_party.txt": THREE + "package:com.example.side  installer=null\n", "development_settings_enabled.txt": "1\n",
+        "accessibility_services.txt": "com.example.app1/com.example.app1.Svc\n"},
+        dumps={"com.example.app0": "  android.permission.CAMERA: granted=true\n"}, summary=s))
+    assert any("STAGE-mvt" in a.findings for a in n.verdict.actions)
+
+
+def test_only_the_limit_does_not_ask_for_a_rescan(tmp_path):
+    n = analyze(make_case(tmp_path, {"packages_third_party.txt": THREE, "adb_enabled.txt": "0\n"}, dumps={"com.example.app0": "  x\n"},
+                          summary=summary(overall="partial", stages={"adb": CAPPED})))
+    assert "위협이 없다고 말할 수 없습니다" in n.verdict.sentence and "다시 검사" not in n.verdict.sentence
+
+
+def test_capped_scan_without_index_still_says_partial(tmp_path):
+    n = analyze(make_case(tmp_path, {"packages_third_party.txt": THREE}, summary=summary(overall="partial", stages={"adb": CAPPED})))
+    assert by_id(n)["STAGE-adb"].status == "검사 실패"
+
+
+def test_repeated_package_lines_are_read_once():
+    assert scan.engines.third_party_packages(b"package:com.example.a\npackage:com.example.a\npackage:com.example.b\n") == [
+        "com.example.a", "com.example.b"]
+
+
+def test_old_capped_result_is_not_called_complete(tmp_path):
+    n = web.load_normalized(old_result(tmp_path, {**CAPPED, "status": "ok"}, THREE, {"com.example.app0": "  x\n"}))
+    assert n.overall == "partial" and n.stages["adb"] == "partial"
+
+
+def test_deleted_raw_files_do_not_erase_a_real_app_list(tmp_path):
+    case = analyzed_case(tmp_path)
+    (case / "summary.json").unlink()
+    (case / "adb" / "packages_third_party.txt").unlink()
+    assert by_id(web.load_normalized(case))["APP-LIST"].title == "사용자 설치 앱 2개"
+
+
+def test_killed_scan_is_not_called_finished(client, monkeypatch):
+    """Windows의 강제 종료와 예상하지 못한 오류도 종료 코드가 1이라 '일부 실패로 끝남'과 같다."""
+    seen = []
+    monkeypatch.setattr(web.ScanJob, "start", lambda self, args: seen.append(self) or True)
+    token = re.search(r'name="csrf" value="([0-9a-f]{64})"', client.get("/new").text).group(1)
+    client.post("/scan", data={"csrf": token, "consent": "yes"}, headers={"origin": BASE})
+    seen[0].lines, seen[0].exit = ["[엔진] 확인 {}", "[기기] 연결 확인"], 1
+    assert client.get("/api/status").json()["exit"] == 2
+    seen[0].lines.append("결과: partial — {}")
+    assert client.get("/api/status").json()["exit"] == 1
+
+
+def test_file_left_on_the_phone_is_reported(fakes, monkeypatch, capsys):
+    real = scan.stage_adb
+
+    def left(r, adb, suffix=""):
+        out = real(r, adb, suffix)
+        if suffix:
+            p = r.case / "adb" / f"tmp_listing{suffix}.txt"
+            p.write_text(p.read_text("utf-8") + "\n-rwxr-xr-x 1 shell shell 9 2026-12-09 00:00 collector_synthetic\n", "utf-8")
+        return out
+    monkeypatch.setattr(scan, "stage_adb", left)
+    code, case, lines = run_scan(fakes, capsys)
+    assert code == 1 and web.step_states(lines, False)["[AndroidQF"] == "fail"
+    assert "STAGE-collector_residue" in by_id(web.load_normalized(case))
+    assert "collector_synthetic" not in "\n".join(lines) + (case / "summary.json").read_text("utf-8")  # 기기의 파일 이름은 내보내지 않는다
+
+
+def test_file_that_was_already_there_is_not_blamed_on_the_scan(fakes, monkeypatch, capsys):
+    real = scan.stage_adb
+
+    def both(r, adb, suffix=""):
+        out = real(r, adb, suffix)
+        p = r.case / "adb" / f"tmp_listing{suffix}.txt"
+        p.write_text(p.read_text("utf-8") + "\n-rw-r--r-- 1 shell shell 9 2026-12-01 00:00 mine.txt\n", "utf-8")
+        return out
+    monkeypatch.setattr(scan, "stage_adb", both)
+    code, _, _ = run_scan(fakes, capsys)
+    assert code == 0
+
+
+def test_mvt_without_indicators_is_not_done(fakes, monkeypatch, capsys):
+    monkeypatch.setattr(scan.enginelock, "ioc_info", lambda: {**IOC, "indicators": 0})
+    _, _, lines = run_scan(fakes, capsys)
+    assert web.step_states(lines, False)["[MVT"] == "fail"

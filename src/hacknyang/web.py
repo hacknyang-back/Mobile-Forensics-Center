@@ -181,11 +181,15 @@ def how_collected(n: Normalized) -> str:
     if n.mode in ("example", "dry-run"):
         return "실행하지 않음(합성 자료)"
     st, version = n.stages.get("androidqf"), n.engines.get("androidqf")
+    if st is None and n.stages.get("device") == "ok":
+        return "기록이 없어 알 수 없음"  # 저장 오류로 멈추면 수집을 했어도 기록이 남지 않는다
     if st in (None, "skipped"):
         return "실행하지 않음"
-    how = ("버전을 확인하지 못함" if not version else
+    if st == "failed":
+        return "수집하지 못했거나 끝내지 못함(까닭은 실패 항목에 있음)"
+    how = ("버전을 확인하지 못함" if not isinstance(version, str) else
            f"{version}의 질문 없는 실행 옵션" if androidqf.supports_unattended(version) else f"{version} 대화형 질문에 자동 응답")
-    return f"백업 없음, APK 사본 없음 ({how})" + (" — 수집을 끝내지 못함" if st == "failed" else "")
+    return f"백업 없음, APK 사본 없음 ({how})"
 
 
 def render_report(n: Normalized) -> str:
@@ -268,7 +272,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     def index():
         dev = idle if job.running else device_status(connect)
         every = list_cases(root)
-        cases = [c for c in every if c["mode"] in ("device", "")]  # 검증용 복사본·합성은 통계 제외
+        cases = [c for c in every if c["mode"] in ("device", "", "?")]  # "?"는 기록을 남기지 못한 검사를 다시 분석한 것. 검증용 복사본·합성은 통계 제외
         demo = osplat.IS_WINDOWS and not cases and any(c["mode"] == "example" for c in every)
         if demo:  # 아직 실제 검사가 없으면 예제로 화면을 보여 준다(화면 맨 위에 표시)
             cases = [c for c in every if c["mode"] == "example"]
@@ -420,7 +424,10 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     @app.get("/api/status")
     def status():
         running, lines = job.running, list(job.lines)  # 이 차례여야 끝난 검사의 마지막 줄을 놓치지 않는다
-        return JSONResponse({"running": running, "exit": job.exit, "lines": lines[-40:],
+        code = job.exit
+        if code == 1 and not any(ln.startswith("결과: ") for ln in lines):
+            code = 2  # 강제로 끝난 검사도 1이다. '일부 실패로 끝남'(1)은 결과 줄이 있을 때만
+        return JSONResponse({"running": running, "exit": code, "lines": lines[-40:],
                              "case_id": job.case_id(), "steps": step_states(lines, running)})
 
     @app.get("/cases/{case_id}")

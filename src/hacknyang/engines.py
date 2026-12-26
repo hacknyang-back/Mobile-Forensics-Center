@@ -185,7 +185,7 @@ def third_party_packages(pm_output: bytes) -> list[str]:
             name = line[len("package:"):].split()[0] if line[len("package:"):].strip() else ""
             if PACKAGE_RE.fullmatch(name):
                 pkgs.append(name)
-    return pkgs
+    return list(dict.fromkeys(pkgs))  # 같은 줄이 두 번 나와도 한 번만
 
 
 # ---------------------------------------------------------------- MVT

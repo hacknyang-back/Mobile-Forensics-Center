@@ -92,7 +92,7 @@ def stages(c: Ctx, summary: dict) -> None:
         if st == "failed":
             c.add(f"STAGE-{name}", "검사", f"{STAGE_KO.get(name, name)} 실패", "검사 실패",
                   f"사유: {info.get('reason') or info.get('missing') or info.get('failed') or '기록 없음'}", ev)
-        elif st == "partial" and info.get("package_dumps_capped") is True and not info.get("failed"):
+        elif st == "partial" and info.get("package_dumps_capped") is True and not info.get("failed") and unread_apps(c):
             continue  # 실패한 조회는 없고 앱이 많아 다 못 봤을 뿐이다 → permission_limit()이 알린다
         elif st in ("partial", "warning"):
             c.add(f"STAGE-{name}", "검사", f"{STAGE_KO.get(name, name)} 일부 실패", "검사 실패",
@@ -445,16 +445,19 @@ def _counts(findings: list[Finding]) -> dict[str, int]:
 def correct_saved(case: Path, n: Normalized) -> Normalized:
     """예전 버전이 저장한 결과를 보여 줄 때 고친다. 파일은 바꾸지 않는다.
     v0.2.2까지는 실패한 앱 조회를 '앱 0개'로, v0.2.3까지는 권한을 보지 않은 앱을 말없이 넘겼다."""
-    ids = {f.id for f in n.findings}
-    if "APP-LIST" not in ids:
+    saved = {f.id: f for f in n.findings}
+    if "APP-LIST" not in saved:
         return n
     c = Ctx(case, {})
     try:
         summary = c.json("summary.json")
-    except ValueError:
+    except (ValueError, RecursionError, OSError):
         summary = None
-    lost = app_list_unknown(summary, _third_party(c))
-    if not lost and ("PERM-LIMIT" in ids or not unread_apps(c)):
+    lost = app_list_unknown(summary, saved["APP-LIST"].title != "사용자 설치 앱 0개")
+    try:
+        if not lost and ("PERM-LIMIT" in saved or not unread_apps(c)):
+            return n
+    except OSError:  # 원본을 읽지 못하면 고칠 근거가 없다. 한 건 때문에 목록 전체가 막히지 않게 한다
         return n
     c.rules, c.vendor = load_rules(), _vendor(n.device)
     if lost:
@@ -462,7 +465,8 @@ def correct_saved(case: Path, n: Normalized) -> Normalized:
     else:
         permission_limit(c)
     c.findings += [f for f in n.findings if not (lost and f.id == "APP-LIST")]
-    return n.model_copy(update={"findings": c.findings, "counts": _counts(c.findings), "verdict": make_verdict(c)})
+    same = {} if lost or n.overall != "completed" else {"overall": "partial", "stages": {**n.stages, "adb": "partial"}}
+    return n.model_copy(update={**same, "findings": c.findings, "counts": _counts(c.findings), "verdict": make_verdict(c)})
 
 
 def _engine_check(st: dict) -> dict | None:
@@ -498,6 +502,7 @@ def make_verdict(c: Ctx) -> Verdict:
     """요약 판정·지금 할 일(rules.verdict/actions). 테스트 IOC와 context_only 항목은 제외한다."""
     pool = [f for f in c.findings if not f.test_ioc and not f.context_only]
     present = {f.status for f in pool}
+    unread_only = not any(re.match(r"(STAGE|FAIL)-|IOC-EMPTY$", f.id) and f.status == "검사 실패" for f in pool)
     lv = next(v for v in c.rules["verdict"] if not v["statuses"] or present & set(v["statuses"]))
     actions = []
     for a in c.rules["actions"]:
@@ -509,7 +514,8 @@ def make_verdict(c: Ctx) -> Verdict:
             break
     sentence = lv["sentence"]
     if lv["level"] == "orange" and any(re.match(r"(STAGE|FAIL)-|IOC-EMPTY$|PERM-LIMIT$", f.id) and f.status == "검사 실패" for f in pool):
-        sentence = "검사하지 못한 부분이 있어 위협이 없다고 말할 수 없습니다. 실패한 항목을 확인하고 다시 검사하세요."
+        sentence = "검사하지 못한 부분이 있어 위협이 없다고 말할 수 없습니다. " + (
+            "앱이 많아 확인하지 못한 앱을 휴대폰에서 직접 확인하세요." if unread_only else "실패한 항목을 확인하고 다시 검사하세요.")
     return Verdict(level=lv["level"], label=lv["label"], sentence=sentence, actions=actions)
 
 

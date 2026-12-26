@@ -235,6 +235,8 @@ def _run_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) -> Non
         r.stage("integrity_after_mvt", "ok" if not bad else "failed", mismatch=len(bad))
         r.say(f"[MVT] {status} — 경고 {json.dumps(alerts, ensure_ascii=False) if alerts else '판정 불가'}"
               f" / 원본 재확인 {'일치' if not bad else f'불일치 {len(bad)}건'}")
+        if not ioc["indicators"]:
+            r.say("[MVT] 경고: 비교할 침해 지표가 하나도 없어 대조하지 못했습니다")
 
 
 def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) -> bool:
@@ -283,14 +285,21 @@ def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) 
     if opts.connect:
         r.log_cmd("adb", engines.adb_connect(exe, opts.connect))
     after = stage_adb(r, adb, suffix="_after_androidqf")
-    entries = None
-    p = casemod.safe_join(r.case, "adb", "tmp_listing_after_androidqf.txt")
-    if after["status"] == "ok":
-        lines = p.read_text("utf-8", "replace").splitlines()
-        entries = sum(1 for ln in lines[1:] if ln.split() and ln.split()[-1] not in (".", ".."))
-    r.stage("collector_residue", after["status"], entries=entries)
+    def listed(name: str) -> list[str]:
+        p = casemod.safe_join(r.case, "adb", f"{name}.txt")
+        return [ln.split()[-1] for ln in p.read_text("utf-8", "replace").splitlines()[1:]
+                if ln.split() and ln.split()[-1] not in (".", "..")]
     if after["status"] != "ok":
+        r.stage("collector_residue", after["status"], entries=None)
         r.say("[AndroidQF] 수집 프로그램이 지워졌는지 확인 실패")
+    else:
+        now_there = listed("tmp_listing_after_androidqf")
+        left = len(set(now_there) - set(listed("tmp_listing")))  # 검사 전부터 있던 파일은 빼고 센다
+        if left:  # 파일 이름은 기기의 값이라 개수만 남긴다
+            r.stage("collector_residue", "warning", entries=len(now_there), failed=[f"휴대폰 임시 폴더에 남은 파일 {left}개"])
+            r.say(f"[AndroidQF] 경고: 휴대폰 임시 폴더에 파일 {left}개가 남아 있습니다. 수집 프로그램일 수 있습니다")
+        else:
+            r.stage("collector_residue", "ok", entries=len(now_there))
     if osplat.IS_WINDOWS:  # MFC 전용 포트의 서버라 남기지 않는다(다른 프로그램의 adb에는 영향 없음)
         r.log_cmd("adb", engines.adb_kill_server(exe))
     return status != "failed"
