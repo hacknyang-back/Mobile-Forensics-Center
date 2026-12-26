@@ -3,21 +3,10 @@
 const ID_RE = /^\d{8}-\d{6}-[0-9a-f]{6}$/;
 const steps = Array.from(document.querySelectorAll("#steps li"));
 
-function markSteps(lines, running) {
-  let reached = -1;
-  const failed = new Set();
-  lines.forEach((ln) => {
-    steps.forEach((li, i) => {
-      if (ln.startsWith(li.dataset.key)) {
-        reached = Math.max(reached, i);
-        if (ln.includes("실패") || ln.includes("failed") || ln.includes("경고")) failed.add(i);
-      }
-    });
-  });
-  steps.forEach((li, i) => {
-    li.classList.toggle("done", i < reached || (!running && i === reached));
-    li.classList.toggle("now", running && i === reached);
-    li.classList.toggle("fail", failed.has(i));
+// 단계의 상태는 서버가 모든 기록을 보고 정한다(web.step_states)
+function markSteps(states) {
+  steps.forEach((li) => {
+    ["done", "now", "fail", "skip"].forEach((c) => li.classList.toggle(c, states[li.dataset.key] === c));
   });
 }
 
@@ -26,7 +15,7 @@ async function poll() {
     const r = await fetch("/api/status", { credentials: "same-origin" });
     const s = await r.json();
     document.getElementById("log").textContent = s.lines.join("\n");
-    markSteps(s.lines, s.running);
+    markSteps(s.steps);
     const state = document.getElementById("state");
     if (s.running) {
       state.textContent = s.lines.some((ln) => ln.startsWith("[엔진] 예제:")) ? "예제 검사를 만드는 중입니다. 휴대폰은 필요 없습니다."

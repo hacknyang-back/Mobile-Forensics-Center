@@ -92,6 +92,8 @@ def stages(c: Ctx, summary: dict) -> None:
         if st == "failed":
             c.add(f"STAGE-{name}", "검사", f"{STAGE_KO.get(name, name)} 실패", "검사 실패",
                   f"사유: {info.get('reason') or info.get('missing') or info.get('failed') or '기록 없음'}", ev)
+        elif st == "partial" and info.get("package_dumps_capped") is True and not info.get("failed"):
+            continue  # 실패한 조회는 없고 앱이 많아 다 못 봤을 뿐이다 → permission_limit()이 알린다
         elif st in ("partial", "warning"):
             c.add(f"STAGE-{name}", "검사", f"{STAGE_KO.get(name, name)} 일부 실패", "검사 실패",
                   f"실패 항목: {info.get('failed') or info.get('hashes_csv') or '기록 없음'}", ev)
@@ -107,6 +109,11 @@ def stages(c: Ctx, summary: dict) -> None:
               [Evidence(source="hacknyang", path="summary.json", locator="mode")])
 
 
+def _vendor(d: Device) -> str:
+    man = (d.manufacturer or "").lower()
+    return "samsung" if "samsung" in man else "google" if "google" in man else "default"
+
+
 def device(c: Ctx) -> Device:
     def prop(p):
         t = c.text(f"adb/prop_{p}.txt")
@@ -118,8 +125,7 @@ def device(c: Ctx) -> Device:
                android=prop("ro.build.version.release"), sdk=prop("ro.build.version.sdk"),
                security_patch=prop("ro.build.version.security_patch"), build_type=prop("ro.build.type"),
                emulator=emulator)
-    man = (d.manufacturer or "").lower()
-    c.vendor = "samsung" if "samsung" in man else "google" if "google" in man else "default"
+    c.vendor = _vendor(d)
     c.device = d
     ev = [Evidence(source="adb", path="adb/prop_ro.build.version.security_patch.txt", value=d.security_patch)]
     try:
@@ -183,9 +189,19 @@ def failed_queries(summary) -> set[str] | None:
     try:
         adb = summary["stages"]["adb"]
         failed = set(adb.get("failed") or ())
-        return failed if failed or adb["status"] == "ok" else None
+        return failed if failed or adb["status"] == "ok" or adb.get("package_dumps_capped") is True else None
     except (KeyError, TypeError, AttributeError):
         return None
+
+
+def app_list_unknown(summary, third) -> bool:
+    """앱 목록 조회가 실패했거나, 성공했는지 알 수 없는데 비어 있다."""
+    failed = failed_queries(summary)
+    return "packages_third_party" in (failed or ()) or (failed is None and not third)
+
+
+def _fail_app_list(c: Ctx) -> None:
+    c.fail("앱 목록", "adb/packages_third_party.txt", "앱 목록 조회가 실패해 확인하지 못했습니다. 앱이 없다는 뜻이 아닙니다")
 
 
 def apps(c: Ctx, summary: dict) -> None:
@@ -193,9 +209,8 @@ def apps(c: Ctx, summary: dict) -> None:
     if raw is None:
         return c.fail("앱 목록", "adb/packages_third_party.txt", "사용자 앱 목록이 없습니다")
     third = _third_party(c)
-    failed = failed_queries(summary)
-    if "packages_third_party" in (failed or ()) or (failed is None and not third):
-        return c.fail("앱 목록", "adb/packages_third_party.txt", "앱 목록 조회가 실패해 확인하지 못했습니다. 앱이 없다는 뜻이 아닙니다")
+    if app_list_unknown(summary, third):
+        return _fail_app_list(c)
     trusted = set(c.rules["trusted_installers"])
     lines = raw.splitlines()
     # 01 문서 616행 "전체·사용자 설치 앱, 설치 주체" — 변화 탐지(TC-DET-02)의 기준 목록
@@ -238,7 +253,25 @@ def apps(c: Ctx, summary: dict) -> None:
                   "{menu:device_admin}에서 본인이 허용한 앱인지 확인하세요.")
 
 
+def unread_apps(c: Ctx) -> list[str]:
+    """권한을 보지 않은 앱. 앱이 많으면 앞의 일부만 상세 조회하므로(scan.MAX_PACKAGE_DUMPS) 색인에 없다."""
+    idx = c.text("adb/packages/index.tsv")
+    if idx is None:
+        return []
+    return sorted(set(_third_party(c)) - {ln.split("\t")[1] for ln in idx.splitlines() if "\t" in ln})
+
+
+def permission_limit(c: Ctx) -> None:
+    left = unread_apps(c)
+    if left:
+        c.add("PERM-LIMIT", "권한", f"앱 {len(left)}개의 권한은 확인하지 못함", "검사 실패",
+              f"설치된 앱이 많아 일부 앱의 권한만 읽었습니다. 아래 {len(left)}개에 문제가 없다는 뜻이 아닙니다.",
+              [Evidence(source="adb", path="adb/packages_third_party.txt", value=p) for p in left],
+              "{menu:apps}에서 아래 앱의 권한을 직접 확인하세요.")
+
+
 def permissions(c: Ctx) -> None:
+    permission_limit(c)
     idx = c.text("adb/packages/index.tsv")
     if idx is None:
         return
@@ -388,10 +421,7 @@ def analyze(case: Path, rules: dict | None = None) -> Normalized:
             fn()
         except Exception as e:  # 파서 예외가 전체를 멈추지 않게(13.3). 예외 문구에는 기기 값이 섞일 수 있어 종류만 남김
             c.fail(name, "summary.json", f"분석 중 오류({type(e).__name__})")
-    counts = {s: 0 for s in STATUSES}
-    for f in c.findings:
-        if not f.test_ioc:
-            counts[f.status] += 1
+    counts = _counts(c.findings)
     st = summary.get("stages", {})
     try:
         verdict = make_verdict(c)
@@ -402,6 +432,37 @@ def analyze(case: Path, rules: dict | None = None) -> Normalized:
         timespec="seconds"), mode=summary.get("mode", "?"), overall=summary.get("overall", "failed"), device=dev[-1],
         engines=st.get("engines", {}).get("versions", {}), stages={k: v.get("status") for k, v in st.items()},
         findings=c.findings, counts=counts, limitations=rules["limitations"], engine_check=_engine_check(st))
+
+
+def _counts(findings: list[Finding]) -> dict[str, int]:
+    counts = {s: 0 for s in STATUSES}
+    for f in findings:
+        if not f.test_ioc:
+            counts[f.status] += 1
+    return counts
+
+
+def correct_saved(case: Path, n: Normalized) -> Normalized:
+    """예전 버전이 저장한 결과를 보여 줄 때 고친다. 파일은 바꾸지 않는다.
+    v0.2.2까지는 실패한 앱 조회를 '앱 0개'로, v0.2.3까지는 권한을 보지 않은 앱을 말없이 넘겼다."""
+    ids = {f.id for f in n.findings}
+    if "APP-LIST" not in ids:
+        return n
+    c = Ctx(case, {})
+    try:
+        summary = c.json("summary.json")
+    except ValueError:
+        summary = None
+    lost = app_list_unknown(summary, _third_party(c))
+    if not lost and ("PERM-LIMIT" in ids or not unread_apps(c)):
+        return n
+    c.rules, c.vendor = load_rules(), _vendor(n.device)
+    if lost:
+        _fail_app_list(c)
+    else:
+        permission_limit(c)
+    c.findings += [f for f in n.findings if not (lost and f.id == "APP-LIST")]
+    return n.model_copy(update={"findings": c.findings, "counts": _counts(c.findings), "verdict": make_verdict(c)})
 
 
 def _engine_check(st: dict) -> dict | None:
@@ -447,7 +508,7 @@ def make_verdict(c: Ctx) -> Verdict:
         if len(actions) == 5:
             break
     sentence = lv["sentence"]
-    if lv["level"] == "orange" and any(re.match(r"(STAGE|FAIL)-|IOC-EMPTY$", f.id) and f.status == "검사 실패" for f in pool):
+    if lv["level"] == "orange" and any(re.match(r"(STAGE|FAIL)-|IOC-EMPTY$|PERM-LIMIT$", f.id) and f.status == "검사 실패" for f in pool):
         sentence = "검사하지 못한 부분이 있어 위협이 없다고 말할 수 없습니다. 실패한 항목을 확인하고 다시 검사하세요."
     return Verdict(level=lv["level"], label=lv["label"], sentence=sentence, actions=actions)
 

@@ -101,10 +101,11 @@ def stage_adb(r: Run, adb: engines.Adb, suffix: str = "") -> dict:
             if not cmd.ok:
                 failed.append("package_dump")
         casemod.write_private(casemod.safe_join(pkg_dir, "index.tsv"), "".join(index).encode())
-    status = "ok" if not failed else ("failed" if len(failed) >= len(names) else "partial")
+    capped = len(third) > MAX_PACKAGE_DUMPS  # 권한을 보지 않은 앱이 있다
+    status = "partial" if capped and not failed else "ok" if not failed else ("failed" if len(failed) >= len(names) else "partial")
     return {"status": status, "queries": len(names), "failed": sorted(set(failed)), "empty": empty,
             "third_party_packages": len(third), "package_dumps": dumps,
-            "package_dumps_capped": len(third) > MAX_PACKAGE_DUMPS}
+            "package_dumps_capped": capped}
 
 
 def copy_fixture(r: Run, fixture: Path) -> tuple[dict, dict]:
@@ -129,6 +130,7 @@ def stage_integrity(r: Run) -> Path | None:
     acq = casemod.find_acquisition(casemod.safe_join(r.case, "acquisition"))
     if acq is None:
         r.stage("integrity", "failed", reason="acquisition.json not found (0 or >1)")
+        r.say("[무결성] 실패 — 수집한 자료를 찾지 못했습니다")
         return None
     manifest = casemod.safe_join(r.case, "integrity", "acquisition.sha256")
     files = casemod.write_manifest(acq, manifest)
@@ -262,6 +264,8 @@ def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) 
     r.stages["adb"] = info
     r.say(f"[ADB] {info['status']} (조회 {info['queries'] - len(info['failed'])}/{info['queries']}, "
           f"사용자 앱 {info['third_party_packages']}개)")
+    if info["package_dumps_capped"]:
+        r.say(f"[ADB] 경고: 앱이 많아 {MAX_PACKAGE_DUMPS}개만 권한을 읽었습니다. 나머지 앱의 권한은 확인하지 못했습니다")
 
     # 4. ADB 단일 서버 규칙: AndroidQF 전 kill-server (병렬 실행 없음)
     r.log_cmd("adb", engines.adb_kill_server(exe))
@@ -285,6 +289,8 @@ def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) 
         lines = p.read_text("utf-8", "replace").splitlines()
         entries = sum(1 for ln in lines[1:] if ln.split() and ln.split()[-1] not in (".", ".."))
     r.stage("collector_residue", after["status"], entries=entries)
+    if after["status"] != "ok":
+        r.say("[AndroidQF] 수집 프로그램이 지워졌는지 확인 실패")
     if osplat.IS_WINDOWS:  # MFC 전용 포트의 서버라 남기지 않는다(다른 프로그램의 adb에는 영향 없음)
         r.log_cmd("adb", engines.adb_kill_server(exe))
     return status != "failed"

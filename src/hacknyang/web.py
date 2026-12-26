@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, PackageLoader
 
-from . import analyze, console
+from . import analyze, androidqf, console
 from . import case as casemod
 from . import compare as comparemod
 from . import engines, example, osplat
@@ -114,12 +114,46 @@ class ScanJob:
         return None
 
 
+STEP_KEYS = ("[엔진]", "[기기]", "[ADB", "[AndroidQF", "[무결성]", "[MVT", "[HackNyang")  # progress.html의 단계 순서
+# "ok — 경고 {개수}"는 단계 실패가 아니다. "경고:"(쌍점)만 확인할 것이 있다는 뜻
+STEP_BAD = re.compile(r"실패|누락|미완료|판정 불가|불일치 [1-9]|경고: |^\[[^\]]*\] (?:failed|partial|warning)\b")
+
+
+def step_states(lines: list[str], running: bool) -> dict[str, str]:
+    """검사 출력 → 단계별 "done"·"now"·"fail"·"skip"(하지 않음)·""(아직). 끝나지 않았거나 하지 않은 단계를 완료라고 하지 않는다."""
+    seen, bad, last, finished = set(), set(), -1, False
+    for ln in lines:
+        i = next((i for i, k in enumerate(STEP_KEYS) if ln.startswith(k)), None)
+        if i is not None:
+            seen.add(i)
+            last = max(last, i)
+            # 마지막 단계의 "검사 실패 2"는 결과의 개수다
+            if ("분석 실패(" in ln) if STEP_KEYS[i] == "[HackNyang" else STEP_BAD.search(ln):
+                bad.add(i)
+        elif ln.startswith("[IOC] 경고"):
+            bad.add(0)
+        elif ln.startswith("[저장]") and last >= 0:
+            bad.add(last)
+        elif ln.startswith("결과: "):
+            finished = True
+    if not running and not finished:
+        bad.add(last)  # 끝맺지 못하고 멈춤
+
+    def state(i: int) -> str:
+        if last < 0 or (running and i > last):
+            return ""
+        if running and i == last:
+            return "now"
+        return "skip" if i not in seen else "fail" if i in bad else "done"
+    return {k: state(i) for i, k in enumerate(STEP_KEYS)}
+
+
 def load_normalized(case: Path) -> Normalized | None:
     p = casemod.safe_join(case, "report", "normalized.json")
     if not p.is_file() or p.stat().st_size > engines.MAX_JSON:
         return None
     try:
-        return Normalized.model_validate_json(p.read_bytes())
+        return analyze.correct_saved(case, Normalized.model_validate_json(p.read_bytes()))
     except ValueError:
         return None
 
@@ -142,10 +176,22 @@ def device_status(connect: str | None, props: bool = False) -> dict:
     return console.devices(connect, props)
 
 
+def how_collected(n: Normalized) -> str:
+    """보고서의 AndroidQF 수집 방식. 실제로 한 일만 적는다."""
+    if n.mode in ("example", "dry-run"):
+        return "실행하지 않음(합성 자료)"
+    st, version = n.stages.get("androidqf"), n.engines.get("androidqf")
+    if st in (None, "skipped"):
+        return "실행하지 않음"
+    how = ("버전을 확인하지 못함" if not version else
+           f"{version}의 질문 없는 실행 옵션" if androidqf.supports_unattended(version) else f"{version} 대화형 질문에 자동 응답")
+    return f"백업 없음, APK 사본 없음 ({how})" + (" — 수집을 끝내지 못함" if st == "failed" else "")
+
+
 def render_report(n: Normalized) -> str:
     css = (STATIC / "app.css").read_text("utf-8")
     logo = base64.b64encode((STATIC / "trace-mark.png").read_bytes()).decode()
-    return env.get_template("report.html").render(n=n, css=css, logo=logo, csp=report_csp(css).replace("; frame-ancestors 'none'", ""))  # meta에서는 frame-ancestors 무시됨(헤더에만)
+    return env.get_template("report.html").render(n=n, collected=how_collected(n), css=css, logo=logo, csp=report_csp(css).replace("; frame-ancestors 'none'", ""))  # meta에서는 frame-ancestors 무시됨(헤더에만)
 
 
 def report_csp(css: str | None = None) -> str:
@@ -228,8 +274,9 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
             cases = [c for c in every if c["mode"] == "example"]
         analyzed = [c for c in cases if c["analyzed"]]
         latest = load_normalized(casemod.resolve_case(root, analyzed[0]["id"])) if analyzed else None
+        stale = cases[0]["time"] if latest and not cases[0]["analyzed"] else None  # 더 새로운 검사가 결과를 남기지 못함
         eng = engine_now()
-        return nav_page("overview.html", "overview", device=dev, cases=cases[:5], latest=latest, demo=demo, guide=osplat.IS_WINDOWS,
+        return nav_page("overview.html", "overview", stale=stale, latest_time=analyzed[0]["time"] if analyzed else None, device=dev, cases=cases[:5], latest=latest, demo=demo, guide=osplat.IS_WINDOWS,
                         total=len(cases), last=cases[0]["time"] if cases else None,
                         ioc=console.ioc_status(), eng=eng, trend=console.trend(cases))
 
@@ -372,8 +419,9 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
 
     @app.get("/api/status")
     def status():
-        return JSONResponse({"running": job.running, "exit": job.exit, "lines": job.lines[-40:],
-                             "case_id": job.case_id()})
+        running, lines = job.running, list(job.lines)  # 이 차례여야 끝난 검사의 마지막 줄을 놓치지 않는다
+        return JSONResponse({"running": running, "exit": job.exit, "lines": lines[-40:],
+                             "case_id": job.case_id(), "steps": step_states(lines, running)})
 
     @app.get("/cases/{case_id}")
     def show_case(case_id: str):

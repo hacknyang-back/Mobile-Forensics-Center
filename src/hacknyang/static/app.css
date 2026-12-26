@@ -203,6 +203,8 @@ ol.steps li b { display: block; color: var(--ink); font-weight: 650; } ol.steps 
 ol.steps li.now::before { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 4px var(--accent-bg); } ol.steps li.now b { color: var(--accent-ink); }
 ol.steps li.done::before { content: "✓"; background: var(--ok-fill); border-color: var(--ok-fill); color: #fff; } ol.steps li.done::after { background: var(--ok-fill); }
 ol.steps li.fail::before { content: "!"; background: var(--warn-fill); border-color: var(--warn-fill); color: #1c1200; }
+ol.steps li.skip::before { content: "–"; }
+ol.steps li.fail b::after { content: " — 실패했거나 확인할 것이 있음"; } ol.steps li.skip b::after { content: " — 하지 않음"; color: var(--muted); }
 
 /* ---- 보고서(한 파일 문서) ---- */
 header.brand { display: flex; align-items: center; gap: 16px; padding: 18px 32px; background: var(--navy); color: #fff; }

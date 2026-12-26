@@ -44,7 +44,7 @@
   <h2>3~5. 엔진 · 수집 프로필 · 검사 범위</h2>
   <table><tbody>
     {% for k, v in n.engines.items() %}<tr><th>{{ ENGINE_ROLE.get(k, k) }}</th><td>{{ v or "확인 실패" }}</td></tr>{% endfor %}
-    <tr><th>AndroidQF 수집 프로필</th><td>백업 없음, APK 사본 없음 (공식 1.8.3 대화형 질문에 자동 응답)</td></tr>
+    <tr><th>AndroidQF 수집 프로필</th><td>{{ collected }}</td></tr>
     <tr><th>검사 단계</th><td>{% for k, v in n.stages.items() %}{{ k }}={{ v }} {% endfor %}</td></tr>
   </tbody></table>
 </section>
