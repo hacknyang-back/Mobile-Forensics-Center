@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}HackNyang MFC{% endblock %}</title>
-{% block refresh %}{% endblock %}<link rel="icon" href="/static/sentinel-mark.png">
+{% block refresh %}{% endblock %}<link rel="icon" href="/static/trace-mark.png">
 <link rel="stylesheet" href="/static/fonts.css">
 <link rel="stylesheet" href="/static/app.css">
 </head>
@@ -13,7 +13,7 @@
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <div class="shell">
 <div class="side">
-  <a class="side-brand" href="/"><img src="/static/sentinel-mark.png" alt="" width="50" height="40"><div><b>HackNyang <i>MFC</i></b><span>Mobile Forensics Center</span></div></a>
+  <a class="side-brand" href="/"><img src="/static/trace-mark.png" alt="" width="48" height="48"><div><b>HackNyang <i>MFC</i></b><span>Mobile Forensics Center</span></div></a>
   <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기"><span class="nav-btn">{{ U.icon("menu") }}</span>
   <nav aria-label="관리 콘솔 메뉴">
   {% for group, items in NAV|groupby("group_no") %}

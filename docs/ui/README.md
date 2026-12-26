@@ -1,5 +1,7 @@
 # UI 리디자인 전후 (2026-12-10)
 
+이 폴더는 2026-12-10의 기록입니다. 화면에는 0.2.2에서 바꾸기 전의 마스코트(Sentinel)와 판정 패널의 눈이 보입니다.
+
 | Trust Center 전 | Trust Center 후 |
 |---|---|
 | <img src="before/trust.png" alt="이전 Trust Center: 좁은 열에서 글자가 세로로 쪼개짐" width="420"> | <img src="after/trust.png" alt="새 Trust Center: 5열 표, 외부 검증 열이 한 줄" width="420"> |

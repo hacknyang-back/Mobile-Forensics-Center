@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="assets/sentinel.png" width="520" alt="HackNyang MFC의 마스코트 Sentinel">
+  <img src="assets/trace.png" width="520" alt="HackNyang MFC의 마스코트 트레이스(Trace)">
   <h1>HackNyang MFC</h1>
   <p><strong>Mobile Forensics Center</strong></p>
   <p>Android 기기를 공개 포렌식 도구(ADB · AndroidQF · MVT)로 검사하고, 결과를 쉬운 말로 정리해 이 컴퓨터 안에서만 보여 주는 검사 콘솔</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.2.1-C43BF5" alt="v0.2.1">
+    <img src="https://img.shields.io/badge/version-v0.2.2-C43BF5" alt="v0.2.2">
     <img src="https://img.shields.io/badge/Ubuntu-22.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04">
     <img src="https://img.shields.io/badge/Windows-10_%7C_11-0078D4" alt="Windows 10, 11">
     <img src="https://img.shields.io/badge/Python-3.12_(uv)-3776AB?logo=python&logoColor=white" alt="Python 3.12, uv">
@@ -98,6 +98,8 @@ flowchart LR
 | <img src="docs/screenshots/rules.png" alt="IOC: 캠페인, 출처 기관, 날짜, 고유/전체 지표 수" width="420"> | <img src="docs/screenshots/devices.png" alt="기기: 시리얼 가림, 연결 방식, 모델, 보안 패치" width="420"> |
 
 > [!NOTE]
+> **0.2.2에서 바뀐 화면:** 마스코트가 바뀌어, 개요·검사 결과·종합 보고서 세 장은 2026-12-26에 Windows에서 예제(합성) 자료로 다시 찍었습니다. 실제 휴대폰 결과가 아닙니다. 나머지 다섯 장은 아래 조건으로 찍은 화면에서 옆 메뉴(옛 마스코트)만 잘라 낸 것입니다.
+>
 > **촬영 조건:** Android 에뮬레이터(AVD, Google `sdk_gphone64_x86_64`, Android 17, 보안 패치 2026-08-05)를 네트워크 ADB로 검사한 케이스(`20261210-021932-b926fd`, 개인정보 없음)를 콘솔(`127.0.0.1`)에 띄우고, 읽기 전용 GET으로 받은 페이지를 헤드리스 Firefox 130(창 폭 1440px)으로 촬영했습니다. 접속 토큰은 주소에 넣지 않았고(쿠키), 시리얼은 콘솔이 앞 두 글자만 남기고 가리며, ADB 키 지문·IP·홈 경로는 화면에 나오지 않음을 페이지 HTML 검사와 눈으로 확인했습니다. PNG 메타데이터는 지웠습니다. 검사 결과 화면은 "자세히 보기"를 펼친 상태입니다. 다크 모드·420px·빈 상태 화면과 리디자인 전후 비교는 [`docs/ui/`](docs/ui/README.md)에 있습니다.
 
 ### Windows판
@@ -108,7 +110,7 @@ flowchart LR
 | **엔진 준비** | **Trust Center** |
 | <img src="docs/screenshots/windows-engines.jpg" alt="엔진 준비: 도구마다 있고 없음, 받는 곳, 둘 곳" width="420"> | <img src="docs/screenshots/windows-trust.jpg" alt="Windows용 Trust Center: 7가지 중 5가지 통과, 3가지 지원하지 않음" width="420"> |
 
-> Windows판 화면은 2026-12-25에 예제 자료로 찍었습니다. 실제 휴대폰 결과가 아닙니다.
+> Windows판 화면은 예제 자료로 찍었습니다. 개요는 2026-12-26(0.2.2)에 찍었고, 나머지 세 장은 2026-12-25에 찍은 화면에서 옆 메뉴(옛 마스코트)만 잘라 낸 것입니다. 실제 휴대폰 결과가 아닙니다.
 
 ## 아키텍처
 
@@ -247,5 +249,5 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 - **같은 PC의 다른 사용자**: 콘솔 토큰 쿠키는 포트를 구분하지 않습니다(같은 PC의 다른 localhost 서비스). 실행할 때마다 토큰을 새로 만듭니다.
 
 <div align="center">
-  <img src="assets/sentinel.png" width="160" alt=""><br><sub>Sentinel이 지키는 HackNyang MFC · Mobile Forensics Center</sub>
+  <img src="assets/trace.png" width="160" alt=""><br><sub>트레이스(Trace)가 지키는 HackNyang MFC · Mobile Forensics Center</sub>
 </div>

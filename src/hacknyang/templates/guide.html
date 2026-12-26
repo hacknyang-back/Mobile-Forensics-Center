@@ -87,7 +87,7 @@
 {% endif %}{% endcall %}
 
 {% call(pic) step(6, "결과 읽기") %}{% if pic %}
-<div class="faces">{% for lv, t in [("green", "알려진 위협 없음"), ("orange", "확인할 것 있음"), ("red", "즉시 조치 필요")] %}<div class="v-{{ lv }}">{{ F.visor(lv) }}<span>{{ t }}</span></div>{% endfor %}</div>{% else %}
+<div class="faces">{% for lv, t in [("green", "알려진 위협 없음"), ("orange", "확인할 것 있음"), ("red", "즉시 조치 필요")] %}<div class="v-{{ lv }}"><span>{{ t }}</span></div>{% endfor %}</div>{% else %}
 <ul><li><b>초록</b>은 이번에 본 범위에서 알려진 위협이 없다는 뜻입니다. 감염되지 않았다는 보증은 아닙니다.</li><li><b>주황</b>은 직접 확인할 것이 있다는 뜻입니다. '지금 할 일'을 위에서부터 해 보세요.</li><li><b>빨강</b>이면 앱을 지우거나 초기화하지 말고, 보고서를 저장해 전문 기관에 상담하세요.</li><li>'검사 실패'는 문제가 없다는 뜻이 아니라 <b>확인하지 못했다</b>는 뜻입니다.</li></ul>
 {% endif %}{% endcall %}
 

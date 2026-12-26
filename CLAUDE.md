@@ -1,6 +1,6 @@
 # HackNyang MFC (Mobile Forensics Center) — Claude Code 작업 규칙
 
-- 브랜드: 제품명 HackNyang MFC, 캐릭터 Sentinel, 정식 명칭 Mobile Forensics Center (assets/sentinel.png). 기술 설계·범위는 사양 문서 그대로.
+- 브랜드: 제품명 HackNyang MFC, 캐릭터 트레이스(Trace), 정식 명칭 Mobile Forensics Center (assets/trace.png, 출처 docs/brand/PROVENANCE.md). 기술 설계·범위는 사양 문서 그대로.
 - 사양: docs/spec/HackNyang_Mobile_01_Product_Development_v1.2.md (+ 02 v1.2). 기기 구성·단계 완료 조건은 docs/spec/HackNyang_Mobile_Kickoff_Prompt_v1.3.md가 우선.
 - 진행: 5단계(01 = 단계 1~3, 02 = 단계 4~5). 단계 끝에서만 멈추고 보고.
 - 환경: VMware Ubuntu 22.04, Python 3.12 (uv), Google Platform-Tools adb (~/HackNyangLab/tools/platform-tools)

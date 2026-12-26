@@ -2,10 +2,11 @@
 
 이 저장소의 코드와 글은 [Apache License 2.0](LICENSE)입니다. 아래의 이름과 그림은 그 라이선스에 들어 있지 않습니다. 권리는 HackNyang에 있습니다.
 
-- **이름**: HackNyang, MFC Sentinel(센티널)
+- **이름**: HackNyang, MFC 트레이스(Trace)
 - **그림**: HackNyang 고양이 캐릭터와 로고. 이 저장소에서는 아래 파일과, 같은 고양이가 나오는 화면 캡처입니다.
-  - `assets/sentinel.png`
-  - `src/hacknyang/static/sentinel-mark.png`
+  - `assets/trace.png`
+  - `src/hacknyang/static/trace-mark.png`
+  - `docs/brand/trace-card.webp`, `docs/brand/banner-base.png`
   - `installer/windows/mfc.ico`
 
 ## 묻지 않고 해도 되는 것

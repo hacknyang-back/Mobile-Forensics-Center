@@ -144,7 +144,7 @@ def device_status(connect: str | None, props: bool = False) -> dict:
 
 def render_report(n: Normalized) -> str:
     css = (STATIC / "app.css").read_text("utf-8")
-    logo = base64.b64encode((STATIC / "sentinel-mark.png").read_bytes()).decode()
+    logo = base64.b64encode((STATIC / "trace-mark.png").read_bytes()).decode()
     return env.get_template("report.html").render(n=n, css=css, logo=logo, csp=report_csp(css).replace("; frame-ancestors 'none'", ""))  # meta에서는 frame-ancestors 무시됨(헤더에만)
 
 
