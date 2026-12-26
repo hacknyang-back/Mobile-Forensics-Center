@@ -120,7 +120,7 @@ STEP_BAD = re.compile(r"실패|누락|미완료|판정 불가|불일치 [1-9]|�
 
 
 def step_states(lines: list[str], running: bool) -> dict[str, str]:
-    """검사 출력 → 단계별 "done"·"now"·"fail"·"skip"(하지 않음)·""(아직). 끝나지 않았거나 하지 않은 단계를 완료라고 하지 않는다."""
+    """검사 출력 → 단계별 "done"·"now"·"fail"·"notrun"(하지 않음)·""(아직). 끝나지 않았거나 하지 않은 단계를 완료라고 하지 않는다."""
     seen, bad, last, finished = set(), set(), -1, False
     for ln in lines:
         i = next((i for i, k in enumerate(STEP_KEYS) if ln.startswith(k)), None)
@@ -144,7 +144,7 @@ def step_states(lines: list[str], running: bool) -> dict[str, str]:
             return ""
         if running and i == last:
             return "now"
-        return "skip" if i not in seen else "fail" if i in bad else "done"
+        return "notrun" if i not in seen else "fail" if i in bad else "done"
     return {k: state(i) for i, k in enumerate(STEP_KEYS)}
 
 

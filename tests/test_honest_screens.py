@@ -102,7 +102,7 @@ def test_steps_that_never_ran_are_not_done(fakes, monkeypatch, capsys):
     _, _, lines = run_scan(fakes, capsys)
     s = web.step_states(lines, False)
     assert s["[기기]"] == "fail" and s["[HackNyang"] == "done"
-    assert [s[k] for k in ("[ADB", "[AndroidQF", "[무결성]", "[MVT")] == ["skip"] * 4
+    assert [s[k] for k in ("[ADB", "[AndroidQF", "[무결성]", "[MVT")] == ["notrun"] * 4
 
 
 def test_partial_adb_step_is_not_done(fakes, monkeypatch, capsys):
@@ -122,7 +122,7 @@ def test_missing_acquisition_is_not_done(fakes, monkeypatch, capsys):
     monkeypatch.setattr(C, "find_acquisition", lambda p: None)
     _, _, lines = run_scan(fakes, capsys)
     s = web.step_states(lines, False)
-    assert s["[무결성]"] == "fail" and s["[MVT"] == "skip"
+    assert s["[무결성]"] == "fail" and s["[MVT"] == "notrun"
 
 
 def test_leftover_check_failure_is_shown(fakes, monkeypatch, capsys):
@@ -138,10 +138,10 @@ def test_step_states_of_lines():
     s = web.step_states(start, True)
     assert (s["[엔진]"], s["[기기]"], s["[ADB"]) == ("done", "now", "")
     s = web.step_states(start, False)  # 끝맺는 줄 없이 멈춤(강제 종료)
-    assert (s["[기기]"], s["[ADB"]) == ("fail", "skip")
+    assert (s["[기기]"], s["[ADB"]) == ("fail", "notrun")
     s = web.step_states([*start, "[ADB — Google 공식 Android 도구] 시스템 검사 중", "[저장] 파일을 쓰지 못했습니다(ENOSPC).",
                          "[HackNyang — 자체 분석] 결과 통합 중", "결과: failed — {}"], False)
-    assert (s["[ADB"], s["[MVT"], s["[HackNyang"]) == ("fail", "skip", "done")
+    assert (s["[ADB"], s["[MVT"], s["[HackNyang"]) == ("fail", "notrun", "done")
     ok = web.step_states([*start, '[MVT] ok — 경고 {"total": 2} / 원본 재확인 일치', "[HackNyang] 특이사항 없음 3, 검사 실패 2",
                           "결과: completed — {}"], False)
     assert ok["[MVT"] == "done" and ok["[HackNyang"] == "done"  # 낱말만 보고 실패라고 하지 않는다
@@ -265,3 +265,10 @@ def test_comparing_a_capped_scan_still_works(tmp_path):
         return c
     r = compare(one("a"), one("b"))
     assert r["unknown"] == [] and r["all_agree"]
+
+
+def test_step_classes_are_not_used_elsewhere():
+    """'skip'은 '본문으로 건너뛰기' 링크의 모양이라, 단계에 쓰면 그 단계가 화면 밖으로 사라진다."""
+    css = (web.STATIC / "app.css").read_text("utf-8")
+    for name in ("done", "now", "fail", "notrun"):
+        assert f"li.{name}" in css and not re.search(rf"(?:^|[\s,}}])\.{name}\b", css, re.M), name

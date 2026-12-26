@@ -6,7 +6,7 @@ const steps = Array.from(document.querySelectorAll("#steps li"));
 // 단계의 상태는 서버가 모든 기록을 보고 정한다(web.step_states)
 function markSteps(states) {
   steps.forEach((li) => {
-    ["done", "now", "fail", "skip"].forEach((c) => li.classList.toggle(c, states[li.dataset.key] === c));
+    ["done", "now", "fail", "notrun"].forEach((c) => li.classList.toggle(c, states[li.dataset.key] === c));
   });
 }
 
