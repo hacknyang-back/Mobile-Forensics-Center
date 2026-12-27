@@ -28,6 +28,12 @@ jobs:
       - run: pip install uv
       - run: uv sync --frozen
       - run: uv run --frozen pytest -q -rs
+      - name: 코드와 의존성의 알려진 약점 (scripts/security_check.sh와 같은 검사)
+        shell: bash
+        run: |
+          uv run --frozen bandit -q -r src -ll
+          uv export --frozen --format requirements-txt --no-hashes --no-emit-project -o requirements-audit.txt > /dev/null
+          uv run --frozen pip-audit -r requirements-audit.txt
 
   mvt-synthetic:
     # 같은 합성 자료를 진짜 MVT로 분석해 같은 기록과 비교한다. 둘 다 통과하면 Linux와 Windows의 결과가 같다
