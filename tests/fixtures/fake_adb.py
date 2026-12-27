@@ -31,6 +31,10 @@ elif len(argv) >= 3 and argv[0] == "-s" and argv[2] == "shell":
     if sh[:4] == ["pm", "list", "packages", "-3"]:
         print("package:com.example.benign  installer=com.android.vending")
         print("package:com.evil;reboot  installer=null")  # 정규식에서 걸러져야 함
+    elif sh[:3] == ["pm", "list", "packages"]:
+        print("package:android" if sh[3] == "-s" else "package:/system/framework/framework-res.apk=android")
+    elif sh == ["dumpsys", "device_policy"]:
+        print("Current Device Policy Manager state:\n  Enabled Device Admins (User 0, provisioningState: 0):")
     elif sh[:1] == ["getprop"]:
         print(os.environ.get("FAKE_ADB_PROP", "fake"))
     elif sh[:2] == ["ls", "-la"]:

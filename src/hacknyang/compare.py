@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import case as casemod
 from .analyze import COMPONENT_RE, PACKAGE_RE, failed_queries
+from .engines import reply_problem
 
 PERMS = {"accessibility_services": "accessibility", "notification_listeners": "notification",
          "device_policy": "admin"}
@@ -32,7 +33,7 @@ def unknown(case: Path) -> set[str]:
         failed = None
     if failed is None:
         return set(QUERIES)
-    out = {k for k, query in QUERIES.items() if query in failed or _text(case, query) is None}
+    out = {k for k, query in QUERIES.items() if query in failed or (t := _text(case, query)) is None or reply_problem(query, t)}
     return set(QUERIES) if "third" in out else out  # 접근성 등은 '사용자 앱만' 거르므로 앱 목록이 있어야 한다
 
 

@@ -17,12 +17,16 @@
   "특이사항 없음": 4,
   "수동 확인 필요": 6,
   "검사 미지원": 2,
-  "검사 실패": 2
+  "검사 실패": 4
  },
  "findings": [
   [
    "APP-LIST",
    "특이사항 없음"
+  ],
+  [
+   "FAIL-기기 관리자",
+   "검사 실패"
   ],
   [
    "INT-OK",
@@ -31,6 +35,10 @@
   [
    "IOC-NONE",
    "특이사항 없음"
+  ],
+  [
+   "IOC-OLD",
+   "검사 실패"
   ],
   [
    "MAN-CERT",
@@ -82,6 +90,9 @@
   "aqf_log_timestamps.json": "5436917020ee66e1f13dd41d65d9feefa9dc83301818496044fcafd108cf3f96",
   "aqf_packages.json": "607f833e1defb4472db41e4aa911911bd4aa90b2e8c68c685607846f0d0a51f9",
   "aqf_processes.json": "9d9cc5c2fede2a0af21a6f35e41f60684741fcc577265938d5dc58ee4fed4f63",
-  "aqf_settings.json": "28fad50b160656ac9fd3481ea668db19fef2d2095f84d707f8904a54a3c0a3c3"
+  "aqf_settings.json": "28fad50b160656ac9fd3481ea668db19fef2d2095f84d707f8904a54a3c0a3c3",
+  "dumpsys_adb_state.json": "93f7b0baad1b90a97dba234880364d2ca52d7f0bc8b6ddb826bdcfc8e285d2c6",
+  "dumpsys_get_prop.json": "8f68c5c8080112439eeb7ef2bf28f2060f6d6b1c87723dc934bc3a5fad8008a4",
+  "mounts.json": "f3e6c64ec2adc4c3fe7c11440e29363fb7af33ffd3c7947946d966bac44bc51d"
  }
 }

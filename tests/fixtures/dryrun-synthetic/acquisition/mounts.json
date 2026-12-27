@@ -1,1 +1,4 @@
-[]
+[
+ "/dev/block/dm-1 on /system type ext4 (ro,seclabel,relatime)",
+ "/dev/block/dm-2 on /data type f2fs (rw,seclabel,nosuid,nodev)"
+]

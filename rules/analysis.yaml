@@ -1,7 +1,8 @@
 # HackNyang MFC 분석 규칙 (01 문서 12장 상태 분류). 위험 권한만으로 악성 판정하지 않는다.
-version: 2
+version: 3
 
 security_patch_max_age_days: 90
+security_patch_max_future_days: 31  # 패치 날짜는 한 달쯤 앞설 수 있다. 그보다 앞이면 날짜를 믿지 않는다
 
 # 공식 스토어로 인정하는 설치 주체(그 외·null은 "확인 필요", 악성 판정 아님)
 trusted_installers:
@@ -81,13 +82,18 @@ mvt_levels:
 
 # MVT 규칙별 설명(MVT 2026.11.30 소스의 경고 문구 기준). 위에서부터 첫 일치 하나만 적용.
 # module: 모듈명 목록, message: 경고 문구 정규식, merge_into: 같은 사실을 다루는 기존 항목에 근거로만 붙인다.
+# status: 레벨 대신 쓰는 상태. system_app: 처음부터 들어 있던 앱(휴대폰의 시스템 앱 목록으로 확인)일 때의 제목. 이때는 특이사항 없음이다.
 # emulator: 에뮬레이터로 확인된 기기 + build_types + message_has 문구일 때만 상태를 낮추고 note를 붙인다.
 #           실기기에서는 같은 경고를 그대로 경고로 둔다.
 mvt_rules:
   - id: patch
     module: [aqf_get_prop, dumpsys_get_prop, get_prop, getprop]
     message: has not received security updates
-    merge_into: SYS-PATCH
+    merge_into: SYS-PATCH  # 그 항목이 이미 오래됐다고 말할 때만. 조회가 실패했으면 이 경고가 따로 나온다
+    status: 보안 설정 개선 권장
+    title: 보안 패치가 6개월 넘게 지남
+    detail: 수집한 자료에 적힌 보안 패치 날짜가 6개월보다 오래되었습니다.
+    remediation: "{menu:update}에서 최신 업데이트를 설치하세요."
   - id: root-binary
     module: [root_binaries]
     message: "^Found root binary"
@@ -95,7 +101,7 @@ mvt_rules:
     detail: 기기에서 su 같은 루팅 도구 파일이 발견되었습니다. 루팅된 기기는 앱 사이의 보안 격리가 약해지고 악성 앱이 전체 권한을 얻을 수 있습니다.
     remediation: 본인이 루팅하지 않았다면 기기를 초기화하기 전에 이 보고서와 케이스를 보존하고 전문 기관에 문의하세요.
     emulator:
-      message_has: /system/xbin/su
+      message_has: '"/system/xbin/su"'
       build_types: [userdebug, eng]
       status: 확인 필요
       note: 에뮬레이터·시스템 구성일 가능성이 높습니다. Android 에뮬레이터의 userdebug 이미지에는 /system/xbin/su가 기본으로 들어 있습니다.
@@ -129,7 +135,7 @@ mvt_rules:
     detail: 공식 스토어가 아닌 방법(ADB, 파일 등)으로 설치된 사용자 앱입니다. 개발·기업 배포 앱일 수 있습니다.
     remediation: "본인이 설치한 앱인지 {menu:apps}에서 확인하세요."
     emulator:
-      message_has: com.android.privatespace
+      message_has: '"com.android.privatespace"'
       build_types: [userdebug, eng, user]
       status: 특이사항 없음
       note: 에뮬레이터·시스템 구성일 가능성이 높습니다. com.android.privatespace는 Android 16의 시스템 구성 요소(비공개 스페이스)이며, 에뮬레이터 이미지에서는 사용자 앱처럼 보일 수 있습니다.
@@ -145,6 +151,18 @@ mvt_rules:
     title: 시스템 업데이트 앱이 꺼져 있음
     detail: 시스템 업데이트를 담당하는 앱이 비활성화되어 보안 업데이트를 받지 못할 수 있습니다.
     remediation: "{menu:update}가 동작하는지 확인하세요."
+  - id: setting-accessibility
+    module: [aqf_settings, settings]
+    message: '"accessibility_enabled = 1"'
+    title: 접근성 기능이 켜져 있음
+    detail: 화면을 읽거나 대신 눌러 주는 접근성 기능이 켜져 있다는 설정 값입니다. 화면 읽어 주기(TalkBack) 같은 보조 기능을 쓰면 늘 켜집니다.
+    remediation: "{menu:accessibility}에서 켜져 있는 앱이 본인이 켠 앱인지 확인하세요."
+  - id: setting-reports
+    module: [aqf_settings, settings]
+    message: '"(send_security_reports|samsung_errorlog_agree|send_action_app_error) = '
+    title: 오류 보고 보내기가 꺼져 있음
+    detail: 앱 오류나 보안 보고를 제조사에 보내지 않도록 되어 있습니다. 많은 사람이 일부러 끄는 설정이며, 보안 검사가 꺼졌다는 뜻은 아닙니다.
+    remediation: 본인이 끈 것이면 그대로 두어도 됩니다.
   - id: setting-dangerous
     module: [aqf_settings, settings]
     message: Found suspicious
@@ -168,6 +186,13 @@ mvt_rules:
     title: PC 연결(ADB 셸)로 기기를 다룬 기록
     detail: ADB 셸(com.android.shell)이 권한을 사용한 기록입니다. 이번 검사나 이전 검사처럼 PC에서 USB 디버깅으로 연결했을 때 생깁니다. 검사하지 않은 시각의 기록이면 다른 PC가 연결했을 수 있습니다.
     remediation: "기록 시각이 본인이 검사·연결한 시각인지 확인하고, 검사가 끝나면 {menu:developer}에서 'USB 디버깅 권한 승인 취소'를 누르세요."
+  - id: appops-install
+    module: [dumpsys_appops, appops]
+    message: REQUEST_INSTALL_PACKAGES
+    title: 다른 앱을 설치하려 한 기록
+    detail: 이 앱이 다른 앱을 설치하는 권한(REQUEST_INSTALL_PACKAGES)을 쓴 기록입니다. 브라우저, 메신저, 파일 앱은 정상적으로 쓰지만, 먼저 깐 앱이 나쁜 앱을 더 설치하는 데도 쓰입니다.
+    remediation: "{menu:unknown_sources}에서 이 앱의 설치 허용이 필요한지 확인하세요."
+    system_app: 처음부터 들어 있던 앱의 설치 기록
   - id: appops
     module: [dumpsys_appops, appops]
     message: "^Risky package"
@@ -180,6 +205,19 @@ mvt_rules:
     title: 접근성 서비스 기록
     detail: MVT가 접근성 서비스의 설치·활성 상태를 표시했습니다. 접근성 권한은 화면 내용을 읽을 수 있어 악성 앱이 자주 노리지만, 보조·보안 앱도 정상적으로 사용합니다.
     remediation: "{menu:accessibility}에서 켜져 있는 앱이 본인이 켠 앱인지 확인하세요."
+    system_app: 처음부터 들어 있던 접근성 기능
+  - id: mounts
+    module: [mounts]
+    message: "."
+    title: 시스템 영역(/system)이 고쳐 쓸 수 있게 열려 있음
+    detail: 판매된 휴대폰의 시스템 영역은 읽기 전용입니다. 고쳐 쓸 수 있게 열려 있으면 루팅했거나 시스템을 바꾼 흔적일 수 있습니다.
+    remediation: 본인이 루팅하지 않았다면 기기를 초기화하기 전에 이 보고서와 케이스를 보존하고 전문 기관에 문의하세요.
+  - id: pkg-other-store
+    module: [aqf_packages, packages]
+    message: third party store
+    title: 다른 앱 스토어에서 설치된 앱
+    detail: Google Play나 Galaxy Store가 아닌 앱 스토어에서 설치된 앱입니다. 그 자체로 악성은 아닙니다.
+    remediation: "본인이 설치한 앱인지 {menu:apps}에서 확인하세요."
 
 manual_checks:
   - id: MAN-WHATSAPP
@@ -216,7 +254,11 @@ sensitive_permissions:
   android.permission.READ_SMS: 문자 읽기
   android.permission.RECEIVE_SMS: 문자 수신
   android.permission.SEND_SMS: 문자 보내기
+  android.permission.RECEIVE_MMS: 사진 문자 수신
   android.permission.READ_CALL_LOG: 통화 기록 읽기
+  android.permission.WRITE_CALL_LOG: 통화 기록 고치기
+  android.permission.PROCESS_OUTGOING_CALLS: 거는 전화 보기·바꾸기
+  android.permission.ANSWER_PHONE_CALLS: 걸려 온 전화 받기
   android.permission.READ_CONTACTS: 연락처 읽기
   android.permission.RECORD_AUDIO: 마이크
   android.permission.CAMERA: 카메라
@@ -249,7 +291,7 @@ actions:
       - 결과 화면에서 [보고서 저장]을 누르세요.
       - 앱 삭제·초기화는 하지 마세요. 흔적이 사라져 원인을 확인할 수 없게 됩니다.
       - 한국인터넷진흥원 보호나라(국번 없이 118)에 상담하고 저장한 보고서를 보여 주세요.
-  - id: "^MVT-root-"
+  - id: "^MVT-(root-|mounts-)"
     statuses: [의심 흔적 발견]
     text: 휴대폰이 개조(루팅)된 흔적이 있습니다. 직접 한 적이 없다면 전문 기관에 상담하세요.
     steps:
@@ -261,7 +303,7 @@ actions:
     steps:
       - 결과 화면에서 [보고서 저장]을 누르세요.
       - 앱 삭제·초기화 전에 보호나라(국번 없이 118)에 상담하세요.
-  - id: "^SYS-PATCH$"
+  - id: "^(SYS-PATCH$|MVT-patch-)"
     statuses: [보안 설정 개선 권장]
     text: 휴대폰 업데이트를 설치하세요. 알려진 보안 구멍이 막힙니다.
     steps:
@@ -301,6 +343,12 @@ actions:
     steps:
       - 휴대폰과 컴퓨터의 연결 상태를 확인하세요.
       - 휴대폰에 'USB 디버깅 허용' 창이 뜨면 허용하세요.
+      - 대시보드에서 다시 검사하세요.
+  - id: "^IOC-(EMPTY|OLD)$"
+    statuses: [검사 실패]
+    text: 침해 지표를 새로 받은 뒤 다시 검사하세요.
+    steps:
+      - 컴퓨터에서 mvt-android download-iocs를 실행해 지표를 받으세요.
       - 대시보드에서 다시 검사하세요.
   - id: "^PERM-LIMIT$"
     statuses: [검사 실패]

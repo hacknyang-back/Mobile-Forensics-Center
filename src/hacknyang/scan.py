@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,7 +30,8 @@ CONSENT_TEXT = (
     "- 데이터 소유자 본인 또는 소유자의 명시적 동의가 있어야 함(MVT License 1.1)\n"
 )
 FIXTURE_ADB_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,80}\.txt$")
-MAX_PACKAGE_DUMPS = 300
+MAX_PACKAGE_DUMPS = 9999  # 색인 번호가 네 자리다
+PACKAGE_DUMP_SECONDS = 600  # 앱 권한을 읽는 데 쓰는 시간. 넘으면 남은 앱은 '확인하지 못함'으로 알린다
 AQF_LONGEST_OUTPUT = 100  # acquisition-archive/<UUID>.zip과 임시 이름의 여유
 
 
@@ -72,39 +74,48 @@ class Run:
 def stage_adb(r: Run, adb: engines.Adb, suffix: str = "") -> dict:
     out_dir = casemod.safe_join(r.case, "adb")
     failed, empty = [], []
-    third = []
+    third, answers = [], {}
     names = list(engines.ADB_QUERIES) if not suffix else ["tmp_listing"]
     for name in names:
         cmd = adb.query(name)
         r.log_cmd("adb", cmd)
         casemod.write_private(casemod.safe_join(out_dir, f"{name}{suffix}.txt"), cmd.out)
-        if not cmd.ok:
+        answers[name] = cmd.out
+        if not cmd.ok or engines.reply_problem(name, cmd.out.decode("utf-8", "replace")):  # 0으로 끝나도 답이 오류 문장일 수 있다
             failed.append(name)
         elif not cmd.out.strip():
             empty.append(name)  # 빈 출력은 정상으로 단정하지 않고 분석 단계에서 해석
         if name == "packages_third_party" and cmd.ok:
             third = engines.third_party_packages(cmd.out)
-    dumps = 0
+    dumps, index = 0, []
     if not suffix and third:
         pkg_dir = casemod.safe_join(out_dir, "packages")
         pkg_dir.mkdir(mode=0o700)
-        index = []
-        for i, pkg in enumerate(third[:MAX_PACKAGE_DUMPS]):
-            cmd = adb.package_dump(pkg)
+        until = time.monotonic() + PACKAGE_DUMP_SECONDS
+        order = engines.risky_first(third, answers["packages_third_party"], *(answers[k] for k in (
+            "accessibility_services", "notification_listeners", "device_policy")))
+        for i, pkg in enumerate(order[:MAX_PACKAGE_DUMPS]):
+            left = until - time.monotonic()
+            if left <= 0:
+                break
+            cmd = adb.package_dump(pkg, min(60, max(left, 1)))
             # 명령 기록에는 기기에서 온 패키지명 대신 색인 번호(원문은 케이스 내부 index.tsv에만)
             r.log_cmd("adb", engines.Cmd([*cmd.args[:-1], f"<pkg:{i:04d}>"], cmd.rc, b"", cmd.err,
                                          cmd.duration_s, cmd.timed_out))
             # 기기에서 온 이름을 파일명으로 쓰지 않는다(13.2) → 번호 파일 + 색인
             casemod.write_private(casemod.safe_join(pkg_dir, f"{i:04d}.txt"), cmd.out)
             index.append(f"{i:04d}\t{pkg}\t{cmd.rc}\n")
-            dumps += cmd.ok
-            if not cmd.ok:
+            good = cmd.ok and not engines.reply_problem("package_dump", cmd.out.decode("utf-8", "replace"))
+            dumps += good
+            if not good:
                 failed.append("package_dump")
+            if i % 100 == 99:
+                r.say(f"[ADB] 앱 권한 읽는 중 — {i + 1}/{len(third)}")
         casemod.write_private(casemod.safe_join(pkg_dir, "index.tsv"), "".join(index).encode())
-    capped = len(third) > MAX_PACKAGE_DUMPS  # 권한을 보지 않은 앱이 있다
+    capped = not suffix and len(third) > len(index)  # 권한을 보지 않은 앱이 있다
     status = "partial" if capped and not failed else "ok" if not failed else ("failed" if len(failed) >= len(names) else "partial")
     return {"status": status, "queries": len(names), "failed": sorted(set(failed)), "empty": empty,
-            "third_party_packages": len(third), "package_dumps": dumps,
+            "third_party_packages": len(third), "package_dumps": dumps, "package_dumps_tried": len(index),
             "package_dumps_capped": capped}
 
 
@@ -138,6 +149,9 @@ def stage_integrity(r: Run) -> Path | None:
     status = "ok" if hc.get("present") and hc["mismatch"] == 0 and hc["unparsed_rows"] == 0 else "warning"
     r.stage("integrity", status, files=files, hashes_csv=hc)
     r.say(f"[무결성] {status} — 파일 {files}개, hashes.csv 일치 {hc.get('match')} / 불일치 {hc.get('mismatch')}")
+    if gaps := casemod.acquisition_gaps(acq):  # MVT는 없거나 빈 파일을 말없이 넘긴다
+        r.stage("acquisition_files", "warning", failed=[f"{n}({why})" for n, why in gaps.items()])
+        r.say(f"[무결성] 경고: 수집한 파일 {len(gaps)}개가 없거나 온전하지 않습니다({', '.join(gaps)})")
     return acq
 
 
@@ -267,7 +281,7 @@ def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) 
     r.say(f"[ADB] {info['status']} (조회 {info['queries'] - len(info['failed'])}/{info['queries']}, "
           f"사용자 앱 {info['third_party_packages']}개)")
     if info["package_dumps_capped"]:
-        r.say(f"[ADB] 경고: 앱이 많아 {MAX_PACKAGE_DUMPS}개만 권한을 읽었습니다. 나머지 앱의 권한은 확인하지 못했습니다")
+        r.say(f"[ADB] 경고: 앱이 많아 {info['package_dumps_tried']}개만 권한을 읽었습니다. 나머지 앱의 권한은 확인하지 못했습니다")
 
     # 4. ADB 단일 서버 규칙: AndroidQF 전 kill-server (병렬 실행 없음)
     r.log_cmd("adb", engines.adb_kill_server(exe))
@@ -353,7 +367,21 @@ def missing_of(paths: dict[str, Path]) -> list[str]:
     return [k for k, p in paths.items() if not osplat.is_runnable(p)]
 
 
+def _seal(r: Run) -> None:
+    """ADB 답과 MVT 결과의 해시도 남긴다. 나중에 바뀌면 다시 볼 때 알린다."""
+    for name in ("adb", "mvt"):
+        src, out = casemod.safe_join(r.case, name), casemod.safe_join(r.case, "integrity", casemod.MANIFESTS[name])
+        if src.is_dir() and any(src.iterdir()) and not out.exists():
+            casemod.write_manifest(src, out)
+
+
 def finish(r: Run, started: str, opts: argparse.Namespace) -> int:
+    try:
+        _seal(r)
+    except OSError as e:
+        code = errno.errorcode.get(e.errno, "OSError")
+        r.stages.setdefault("storage", {"status": "failed", "reason": f"{code}: disk full or permission error"})
+        r.say(f"[저장] 파일을 쓰지 못했습니다({code}). 디스크 공간과 권한을 확인하세요.")
     st = {k: v["status"] for k, v in r.stages.items()}
     critical = ["engines", "device", "androidqf", "integrity", "mvt", "integrity_after_mvt", "storage"]
     if any(st.get(k) == "failed" for k in critical) or st.get("mvt") not in ("ok", "warning"):

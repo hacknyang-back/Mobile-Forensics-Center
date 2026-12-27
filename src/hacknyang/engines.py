@@ -125,6 +125,32 @@ ADB_QUERIES: dict[str, list[str]] = {
 }
 
 
+# 종료 코드는 0인데 답 대신 오류 문장이 온 경우(Android의 dumpsys·cmd가 실제로 이렇게 한다)
+_REPLY_ERROR = re.compile(
+    r"^(?:Can't find service: |cmd: |Failure calling service|Failed transaction|Error(?: |:)|error: |Security exception: |"
+    r"Exception occurred while |java\.lang\.\w+Exception|android\.os\.\w+Exception|Permission Denial|Permission denied|Unable to find package: |"
+    r"\*\*\* SERVICE '[^'\n]{0,80}' DUMP TIMEOUT|/system/bin/sh: |sh: )", re.M)
+_REPLY_SHAPE = {  # 조회가 성공했으면 반드시 있는 모양
+    "packages_third_party": re.compile(r"\s*\Z|^package:", re.M),  # 사용자 앱이 하나도 없으면 빈 답이 맞다
+    "packages_system": re.compile(r"^package:", re.M),
+    "adb_enabled": re.compile(r"\S"),  # 정한 적이 없으면 "null"이라고 답한다. 빈 답은 답이 아니다
+    "development_settings_enabled": re.compile(r"\S"),
+    "device_policy": re.compile(r"Device Policy Manager|Enabled Device Admins|admin=ComponentInfo|^\s*[\w.]+/[\w.$]+:?\s*$", re.M),
+}
+
+
+def reply_problem(name: str, text: str) -> str | None:
+    """조회의 답을 믿을 수 없는 까닭. 괜찮으면 None. 실패한 답을 '없음'이나 '꺼짐'으로 읽지 않게 한다."""
+    if _REPLY_ERROR.search(text):
+        return "답 대신 오류 문장이 왔습니다"
+    shape = _REPLY_SHAPE.get(name)
+    if shape and not shape.search(text):
+        return "답이 비었거나 알 수 없는 모양입니다"
+    if name == "packages_third_party" and text and not text.endswith("\n"):
+        return "목록이 중간에 끊겼습니다"
+    return None
+
+
 class Adb:
     def __init__(self, exe: Path, serial: str):
         if not SERIAL_RE.fullmatch(serial):
@@ -180,12 +206,20 @@ def adb_kill_server(exe: Path) -> Cmd:
 def third_party_packages(pm_output: bytes) -> list[str]:
     """`pm list packages -3 -i` → 정규식을 통과한 패키지명만."""
     pkgs = []
-    for line in pm_output.decode("utf-8", "replace").splitlines():
+    for line in pm_output.decode("utf-8", "replace").split("\n")[:-1]:  # 줄 바꿈으로 끝나지 않은 마지막 줄은 끊긴 이름일 수 있다
         if line.startswith("package:"):
             name = line[len("package:"):].split()[0] if line[len("package:"):].strip() else ""
             if PACKAGE_RE.fullmatch(name):
                 pkgs.append(name)
     return list(dict.fromkeys(pkgs))  # 같은 줄이 두 번 나와도 한 번만
+
+
+def risky_first(third: list[str], pm_output: bytes, *claims: bytes) -> list[str]:
+    """권한을 볼 차례: 접근성·알림 접근·기기 관리자를 가진 앱, 스토어 밖에서 깐 앱, 나머지. 다 보지 못하게 되어도 위험한 쪽부터 본다."""
+    strong = {m.decode() for t in claims for m in re.findall(rb"(?<![\w.])[A-Za-z][\w.]*+(?=/)", t)}
+    store = {m.decode() for m in re.findall(rb"^package:([\w.]++)[ \t]+installer=(?:com\.android\.vending|com\.sec\.android\.app\.samsungapps)(?![\w.])",
+                                            pm_output, re.M)}
+    return sorted(third, key=lambda p: 0 if p in strong else 1 if p not in store else 2)
 
 
 # ---------------------------------------------------------------- MVT
@@ -215,7 +249,10 @@ def run_mvt(exe: Path, case: Path, timeout: float, extra: list[str] | None = Non
                                                                                              else str(e.strerror or "folder link failed")), 0.0)
 
 
-_MVT_LOG = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ - (\S+) - ERROR - ")
+_MVT_LOG = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ - (\S+) - ERROR - (.*)")
+# 앱이 멈춘 기록이 하나도 없는 휴대폰에서 MVT가 오류라고 적는 문장. 못 본 것이 아니라 볼 것이 없는 것이다.
+# 버그 리포트 자체가 망가졌으면 MVT가 통째로 멈추거나 다른 모듈이 "Unable to find dumpstate file"을 남긴다
+_NO_CRASHES = "Unable to find any tombstone files."
 
 
 def mvt_failed_modules(out_dir: Path) -> list[str]:
@@ -223,7 +260,8 @@ def mvt_failed_modules(out_dir: Path) -> list[str]:
     run_module) 이것까지 봐야 '경고 0건'을 믿을 수 있다. 기록이 없으면 확인할 수 없으므로 실패로 본다."""
     try:
         with open(out_dir / "command.log", encoding="utf-8", errors="replace") as f:
-            hits = [m.group(1).rsplit(".", 1)[-1][:40] for ln in f if (m := _MVT_LOG.match(ln))]
+            hits = [m.group(1).rsplit(".", 1)[-1][:40] for ln in f
+                    if (m := _MVT_LOG.match(ln)) and not m.group(2).startswith(_NO_CRASHES)]
     except OSError:
         return ["command.log 없음"]
     return list(dict.fromkeys(hits))[:20]

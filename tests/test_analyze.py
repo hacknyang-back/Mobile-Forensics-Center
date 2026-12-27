@@ -40,6 +40,8 @@ def make_case(tmp_path: Path, adb: dict[str, str] | None = None, alerts=None, su
         (case / "adb" / "packages").mkdir()
         idx = []
         for i, (pkg, text) in enumerate(dumps.items()):
+            if text.strip():  # 실제 dumpsys package처럼 앱 이름이 있는 답. 빈 답은 빈 채로 둔다
+                text = f"Packages:\n  Package [{pkg}] (1a2b3c):\n{text}"
             (case / "adb" / "packages" / f"{i:04d}.txt").write_text(text)
             idx.append(f"{i:04d}\t{pkg}\t0\n")
         (case / "adb" / "packages" / "index.tsv").write_text("".join(idx))

@@ -83,7 +83,9 @@ class World:
         alerts, errors = P.mvt_result(self.p)
         text = json.dumps(alerts, ensure_ascii=False, indent=1)
         log = "2026-12-01 10:00:00,000 - mvt.x - INFO - start\n"
-        log += "".join(f"2026-12-01 10:00:01,000 - mvt.android.modules.androidqf.{m} - ERROR - Error in running extraction from module\n" for m in errors)
+        said = {"tombstones": "Unable to find any tombstone files. Did you provide a valid bugreport archive?"}  # 멈춘 기록이 없을 뿐이다
+        log += "".join(f"2026-12-01 10:00:01,000 - mvt.android.modules.androidqf.{m} - ERROR - "
+                       f"{said.get(m, 'Error in running extraction from module')}\n" for m in errors)
         (out / "command.log").write_text(log, "utf-8")
         if how == "killed":  # 결과를 쓰기 전에 죽었다
             return -9, b"", "Killed", False
