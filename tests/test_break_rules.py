@@ -149,6 +149,12 @@ def test_r3_unseen_is_never_removed_or_added(tmp_path, capsys):
         for k in (*keys.values(), "install_ops"):  # 지운 앱은 권한 목록에도 없다
             b[k] = [n for n in b[k] if n in left or n not in {x["name"] for x in a["apps"]}]
         b["acc"] = [*b["acc"], "com.example.newcomer"] if r.random() < 0.5 else b["acc"]
+        toggled = set()  # 두 앱 목록 밖의 앱(업무 프로필 등)이 권한을 새로 얻거나 잃는다. 다른 주사위를 써서 앞의 차례를 바꾸지 않는다
+        for k, r2 in ((k, random.Random(f"{seed} {k}")) for k in keys):
+            if r2.random() < 0.3:
+                toggled.add(k)
+                names = b[keys[k]]
+                b[keys[k]] = [n for n in names if n != "com.example.elsewhere"] if "com.example.elsewhere" in names else [*names, "com.example.elsewhere"]
         b["troubles"] = phone._troubles(r, b) if r.random() < 0.6 else []
         a["troubles"] = phone._troubles(r, a) if r.random() < 0.4 else []
         cases = [run(play.World(p), tmp_path / f"{seed}{i}", capsys)[1] for i, p in enumerate((a, b))]
@@ -160,7 +166,10 @@ def test_r3_unseen_is_never_removed_or_added(tmp_path, capsys):
                 continue
             user = [{x["name"] for x in p["apps"]} for p in (a, b)]
             both = not any("packages_system" in x for x in lost)  # 시스템 앱 목록까지 있어야 다른 공간의 앱을 가려낸다
-            has = user if k == "third" else [set(p[keys[k]]) & (u | ({p.get("elsewhere")} if both else set())) for p, u in zip((a, b), user, strict=True)]
+            if k in toggled and not both:
+                assert got[k]["raw"] == got[k]["hacknyang"] == {"error": "확인하지 못함"}, (seed, k)
+                continue
+            has = user if k == "third" else [set(p[keys[k]]) & (u | ({"com.example.elsewhere"} if both else set())) for p, u in zip((a, b), user, strict=True)]
             want = {"added": sorted(has[1] - has[0]), "removed": sorted(has[0] - has[1])}
             assert got[k] == {"raw": want, "hacknyang": want, "agree": True}, (seed, k)
         blind = phone.lost(b) & {"mvt"} or any(t["kind"] in ("aqf", "ioc") and t["how"] in ("dead", "none") for t in b["troubles"])
@@ -279,7 +288,10 @@ def test_r7_text_from_the_phone_stays_text(tmp_path, capsys):
                     out = out + R.evil_text(r).encode("utf-8", "replace") + b"\n"
             if Path(args[0]).stem == "mvt" and "--output" in args and rc == 0:
                 f = Path(args[args.index("--output") + 1]) / "alerts.json"
-                alerts = json.loads(f.read_text("utf-8")) if f.exists() else []
+                try:
+                    alerts = json.loads(f.read_text("utf-8")) if f.exists() else []
+                except ValueError:  # 반만 쓰고 죽은 MVT. 그대로 둔다
+                    return rc, out, err, late
                 alerts += [{"level": r.choice(["MEDIUM", "HIGH", R.evil_text(r), None]), "module": r.choice(["aqf_packages", R.evil_text(r), 7]),
                             "message": R.evil_text(r), "matched_indicator": r.choice([None, R.evil_text(r), {"value": R.evil_text(r)}, []])} for _ in range(3)]
                 f.write_text(json.dumps(alerts), "utf-8")

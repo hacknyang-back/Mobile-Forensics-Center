@@ -142,17 +142,25 @@ def test_target_of_a_policy_is_not_an_admin(tmp_path):
     assert not [f.id for f in own(tmp_path, "null\n", **{"device_policy.txt": text}).findings if f.id.startswith("PERM-")]
 
 
-@pytest.mark.parametrize("how", ["saved by v0.2.4", "system list lost"])
-def test_app_outside_both_lists_is_unknown_when_one_side_cannot_tell(tmp_path, how):
-    work = {**QUIET, "accessibility_services.txt": "com.work.reader/.S\n"}
-    lost = {"packages_system.txt": "Error: Failed transaction\n", "accessibility_services.txt": "null\n"}
-    a = make_case(tmp_path / "a", summary=summary(), adb=work if how == "saved by v0.2.4" else {**QUIET, **lost})
-    b = make_case(tmp_path / "b", summary=summary(), adb=work)
-    write(b, analyze(b))
-    n = analyze(a)
-    write(a, n.model_copy(update={"app_version": None, "findings": [f for f in n.findings if not f.id.startswith("PERM-")]}) if how == "saved by v0.2.4" else n)
-    r = compare(a, b)
-    assert r["accessibility"]["raw"] == r["accessibility"]["hacknyang"] == {"error": "확인하지 못함"} and r["unknown"] == ["accessibility"]
+NO_SYSTEM = {"packages_system.txt": "Error: Failed transaction\n"}
+WORK = {"accessibility_services.txt": "com.work.reader/.S\n"}
+
+
+@pytest.mark.parametrize("before,after,old,want", [
+    (WORK, WORK, True, "same"),                    # v0.2.4가 저장한 결과에는 이 앱이 없다. '새로 생김'이라고 했다
+    ({**WORK, **NO_SYSTEM}, WORK, False, "same"),  # 정체는 몰라도 양쪽에 똑같이 있다
+    (NO_SYSTEM, WORK, False, "unknown"),           # 말없이 뺐다
+    ({}, {**WORK, **NO_SYSTEM}, False, "unknown"),  # 열 배 깨 보기(씨앗 7100)를 보다가 찾았다: 못 읽은 쪽에만 있으면 '변화 없음'이라고 했다
+    ({**WORK, **NO_SYSTEM}, NO_SYSTEM, False, "unknown"),
+    ({}, WORK, False, "added")])
+def test_app_outside_both_lists_in_a_comparison(tmp_path, before, after, old, want):
+    cases = [make_case(tmp_path / n, summary=summary(), adb={**QUIET, **x}) for n, x in (("a", before), ("b", after))]
+    for c in cases:
+        n = analyze(c)
+        write(c, n.model_copy(update={"app_version": None, "findings": [f for f in n.findings if not f.id.startswith("PERM-")]}) if old and c is cases[0] else n)
+    r = compare(*cases)
+    what = {"same": {"added": [], "removed": []}, "added": {"added": ["com.work.reader"], "removed": []}, "unknown": {"error": "확인하지 못함"}}[want]
+    assert r["accessibility"]["raw"] == r["accessibility"]["hacknyang"] == what and r["unknown"] == (["accessibility"] if want == "unknown" else [])
     assert r["third"]["raw"] == {"added": [], "removed": []}
 
 

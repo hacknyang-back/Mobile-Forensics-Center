@@ -44,10 +44,11 @@ def raw(case: Path) -> dict:
              if (m := re.match(r"package:(\S+)", ln.strip())) and PACKAGE_RE.fullmatch(m.group(1))}
     t2 = _text(case, "packages_system")
     system = set(re.findall(r"^package:(\S+)", t2 or "", re.M)) if t2 and not reply_problem("packages_system", t2) else set()
-    out: dict = {"third": third if t is not None else None, "system": system}
+    out: dict = {"third": third if t is not None else None, "system": system, "named": {}}
     for f, k in PERMS.items():
         s = _text(case, f)
         clear, alike, _ = claims(f, s or "")
+        out["named"][k] = clear  # 누가 깐 앱인지 가리기 전의 이름 모두
         # 앱 목록 둘 다에 없는 앱(다른 공간의 앱)도 센다. 결과 화면(Ctx.user_app)과 같은 기준이다
         out[k] = None if s is None else {p for p in clear | alike if p in third or p in clear and system and p not in system}
     return out
@@ -89,9 +90,14 @@ def compare(before: Path, after: Path) -> dict:
         return {"error": "분석 결과가 없는 케이스가 있습니다", "all_agree": False}
     ua, ub = unknown(before), unknown(after)
     if (not (ra["system"] and rb["system"]) or ha["old"] or hb["old"]) and ra["third"] is not None and rb["third"] is not None:
-        # 한쪽이라도 시스템 앱 목록을 모르거나 예전 버전의 결과면, 두 목록 밖의 앱은 한쪽에서만 보인다. '새로 생김'이 아니라 모름이다
-        listed = ra["third"] | rb["third"]
-        ua |= {k for k in PERMS.values() for side in (ra, rb, ha, hb) if side[k] and side[k] - listed}
+        # 한쪽이라도 시스템 앱 목록을 모르거나 예전 버전의 결과면, 두 목록 밖의 앱은 한쪽에서만 보인다.
+        # 그 이름들이 양쪽에서 같으면 변화가 없는 것이고, 다르면 처음부터 있던 앱인지 몰라 '새로 생김'이나 '제거'라고 할 수 없다
+        listed, builtin = ra["third"] | rb["third"], ra["system"] | rb["system"]
+        for k in PERMS.values():
+            if (ra["named"][k] ^ rb["named"][k]) - listed - builtin:
+                ua.add(k)
+            for side in (ra, rb, ha, hb):
+                side[k] = None if side[k] is None else side[k] & listed
 
     def count(found: dict, lost: set) -> int | None:
         return None if "third" in lost else len(found["third"] or ())

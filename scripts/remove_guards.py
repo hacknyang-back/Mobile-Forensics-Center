@@ -26,7 +26,7 @@ GUARDS = [
     ("에뮬레이터일 때만 봐주기", A, "              context_only=emulator)", "              context_only=True)", [KEY]),
     ("시스템 앱인지 모르면 모른다고 하기", A, "            return False if self.third_ok else None  # 시스템", "            return False  # 시스템", [SHORT]),
     ("어느 목록에도 없는 앱 말하기", A, "        return None if self.third_ok else True", "        return False if self.third_ok else True", [SHORT]),
-    ("읽지 못한 서비스 이름 말하기", A, '        if odd and c.get(f"FAIL-{what}") is None:', "        if False:", [SHORT]),
+    ("읽지 못한 서비스 이름 말하기", A, '        if odd - set(c.third) and c.get(f"FAIL-{what}") is None:', "        if False:", [SHORT]),
     ("예전 결과의 잘못 읽은 답 말하기", A, "    if misread:", "    if False:", [SHORT]),
     ("MVT를 못 돌렸으면 말하기", A, '    if st in (None, "skipped") and summary.get("stages"):', "    if False:", [KEY, BREAK]),
     ("하지 않은 단계 말하기", A, '    if left:\n        c.add("STAGE-not-done"', '    if False:\n        c.add("STAGE-not-done"', [BREAK]),
@@ -35,7 +35,7 @@ GUARDS = [
     ("명령 창의 한 줄 지키기", S, 'print(clean(msg).replace("\\n", " "), flush=True)', "print(msg, flush=True)", [SHORT]),
     ("저장 못 한 검사를 완료라 하지 않기", S, '        overall, code = ("partial", 1) if code == 0 else (overall, code)', "        pass", [BREAK]),
     ("원본이 바뀌면 알리기", A, "    changed = casemod.changed_originals(c.case)", "    changed = {}", [BREAK]),
-    ("끼워 넣은 파일 찾기", C, "    return bad + sorted(now - listed)", "    return bad", [BREAK]),
+    ("끼워 넣은 파일 찾기", C, "    return bad + sorted(now.keys() - listed)", "    return bad", [BREAK]),
     ("다 쓴 다음에 바꾸기", C, "        write_private(tmp, data)\n        os.replace(tmp, path)", "        path.unlink(missing_ok=True)\n        write_private(path, data)", [BREAK]),
     ("디스크가 차면 실패로 적기", S, '        r.stage("storage", "failed", reason=f"{code}: disk full or permission error")', "        pass", ["tests/security/test_tc_sec.py"]),
     ("위험한 앱부터 읽기", S, "        for i, pkg in enumerate(order[:MAX_PACKAGE_DUMPS]):", "        for i, pkg in enumerate(third[:MAX_PACKAGE_DUMPS]):", [BREAK]),
@@ -46,6 +46,7 @@ GUARDS = [
     ("안 보이는 글자 바꾸기", M, '    return _ODD.sub("\\ufffd", s)', "    return s", [BREAK]),
     # 두 겹이라 하나만 빼면 다른 하나가 막아 준다 → 함께 뺀다
     ("긴 글의 두 겹 안전장치", M, ("MAX_REDACT = 4000", r"(?<![\w.+-])[\w.+-]++@[\w.-]+"), ("MAX_REDACT = 10**9", r"[\w.+-]+@[\w.-]+"), [SHORT]),
+    ("비교할 때 정체를 모르는 앱 말하기", "src/hacknyang/compare.py", "                ua.add(k)\n", "                pass\n", [SHORT]),
     ("비교할 때 못 본 것 가리기", "src/hacknyang/compare.py", "    if failed is None:\n        return set(QUERIES)", "    return set()", [BREAK]),
 ]
 

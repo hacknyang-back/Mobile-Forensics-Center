@@ -84,14 +84,26 @@ def files_of(folder: Path) -> dict[str, str]:
     return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.rglob("*") if p.is_file()}
 
 
+def sizes(folder: Path) -> dict[str, int]:
+    return {p.relative_to(folder).as_posix(): p.stat().st_size for p in folder.rglob("*") if p.is_file()}
+
+
 def upgrade(old: Path, new: Path) -> None:
     """지난 버전을 깔고, 검사를 저장하고, 새 버전을 덮어 깔아 그 검사를 연다."""
     was, now = (re.search(r"Setup-(.+)-x64", p.name).group(1) for p in (old, new))
     step(f"지난 버전 {was} 설치", install(old) == 0 and registered() == [was])
+    old_app = sizes(APP)
     step("지난 버전으로 예제 검사 저장", subprocess.run([*PY, "hacknyang.scan", "example"], cwd=APP, timeout=300).returncode == 0 and len(cases()) == 2)  # 예제는 비교해 볼 수 있게 둘이다
     case = DATA / "cases" / cases()[0]
     before = files_of(case)
     step(f"{now}으로 올리기", install(new) == 0 and registered() == [now])
+    new_app = sizes(APP)
+    print(f"설치 크기: {was} {sum(old_app.values()) / 2**20:.1f}MB(파일 {len(old_app)}개), {now} {sum(new_app.values()) / 2**20:.1f}MB(파일 {len(new_app)}개)")
+    print("더해진 파일:", *sorted(new_app.keys() - old_app.keys()), sep="\n  ")
+    print("바뀐 파일:", *sorted(k for k in new_app.keys() & old_app.keys() if new_app[k] != old_app[k]), sep="\n  ")
+    gone = sorted(old_app.keys() - new_app.keys())
+    print("빠진 파일:", *gone, sep="\n  ")
+    step("지난 버전에 있던 파일이 빠지지 않음", not gone)
     p, url = start()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
     opener.open(url, timeout=60).close()
