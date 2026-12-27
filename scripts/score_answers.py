@@ -71,6 +71,7 @@ def main() -> int:
         total["false_green"] += (r["colour"] or {}).get("said") == "green"
         total["phones_all_right"] += not (r["missed"] or r["false"] or r["unseen_ok"] or r["colour"])
         if r["missed"] or r["false"] or r["unseen_ok"] or r["colour"]:
+            total["explained"] += not grade.known(plan, {k: r[k] for k in ("missed", "false", "unseen_ok", "colour") if r[k]})
             wrong.append({"seed": seed, "big": big, "troubles": plan["troubles"], **{k: r[k] for k in ("missed", "false", "unseen_ok", "colour")}})
         if o.real_mvt and n:
             _alerts(case, n, plan, phone, seed, lost, unlike)
@@ -85,7 +86,7 @@ def main() -> int:
     for x in (crashed + lost + unlike)[:o.show]:
         print("!", x)
     print("자세히:", out / "score.json")
-    return int(bool(wrong or crashed or lost or unlike) or done < len(seeds))
+    return int(bool(len(wrong) > total["explained"] or crashed or lost or unlike) or done < len(seeds))
 
 
 def _unlock(func, path, _exc):
@@ -119,7 +120,8 @@ def table(r: dict) -> str:
         if a != "colour":
             rows.append(f"| {a} | {c['right']} | {c['missed']} | {c['false']} | {c['unseen_ok']} |")
     rows += [f"| **모두** | **{t.get('right', 0)}** | **{t.get('missed', 0)}** | **{t.get('false', 0)}** | **{t.get('unseen_ok', 0)}** |", "",
-             f"전체 판정 색이 틀린 휴대폰 {t.get('colour', 0)}대(그중 못 봤거나 위험한데 초록 {t.get('false_green', 0)}대), 멈춘 휴대폰 {len(r['crashed'])}대"]
+             f"전체 판정 색이 틀린 휴대폰 {t.get('colour', 0)}대(그중 못 봤거나 위험한데 초록 {t.get('false_green', 0)}대), 멈춘 휴대폰 {len(r['crashed'])}대",
+             f"틀린 휴대폰 가운데 까닭을 알고 남겨 둔 것(grade.known) {t.get('explained', 0)}대"]
     return "\n".join(rows)
 
 

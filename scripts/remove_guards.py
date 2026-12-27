@@ -14,18 +14,23 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BREAK, KEY = "tests/test_break_rules.py", "tests/test_answer_key.py"
+BREAK, KEY, SHORT = "tests/test_break_rules.py", "tests/test_answer_key.py", "tests/test_shortest_breaks.py"
 A, S, E, C, M = (f"src/hacknyang/{n}.py" for n in ("analyze", "scan", "engines", "case", "models"))
 # (무엇을 빼나, 파일, 원래 글, 바꿀 글, 알아채야 할 시험)
 GUARDS = [
     ("오류 문장을 답으로 읽지 않기", E, "    if _REPLY_ERROR.search(text):", "    if False:", [KEY]),
     ("끊긴 앱 목록 알아보기", E, '    if name == "packages_third_party" and text and not text.endswith("\\n"):', "    if False:", [KEY]),
     ("없거나 빈 수집 파일 알리기", C, "    return {n: why for n in ACQUIRED if (why := _file_problem(acq / n))}", "    return {}", [KEY]),
-    ("낡은 지표 알리기", A, '    elif ioc.get("stale") is True:', "    elif False:", [KEY]),
-    ("실패한 항목에 경고를 묻지 않기", A, '    if target is not None and target.status in ("검사 실패", "특이사항 없음"):', "    if False:", [KEY]),
+    ("낡은 지표 알리기", A, '    elif ioc.get("stale") is True:', "    elif False:", [SHORT]),
+    ("실패한 항목에 경고를 묻지 않기", A, '    if target is not None and target.status in ("검사 실패", "특이사항 없음"):', "    if False:", [SHORT]),
     ("에뮬레이터일 때만 봐주기", A, "              context_only=emulator)", "              context_only=True)", [KEY]),
     ("시스템 앱인지 모르면 모른다고 하기", A, "        return None if self.system is None else pkg not in self.system", "        return False", [KEY]),
     ("MVT를 못 돌렸으면 말하기", A, '    if st in (None, "skipped") and summary.get("stages"):', "    if False:", [KEY, BREAK]),
+    ("하지 않은 단계 말하기", A, '    if left:\n        c.add("STAGE-not-done"', '    if False:\n        c.add("STAGE-not-done"', [BREAK]),
+    ("모르는 상태를 했다고 하지 않기", A, '        elif st not in ("ok", "skipped", None):', '        elif st in ("partial", "warning"):', [BREAK]),
+    ("0바이트를 답으로 읽지 않기", E, '    "accessibility_services": re.compile(r"[\\s\\S]"),', "", [SHORT]),
+    ("명령 창의 한 줄 지키기", S, 'print(clean(msg).replace("\\n", " "), flush=True)', "print(msg, flush=True)", [SHORT]),
+    ("저장 못 한 검사를 완료라 하지 않기", S, '        overall, code = ("partial", 1) if code == 0 else (overall, code)', "        pass", [BREAK]),
     ("원본이 바뀌면 알리기", A, "    changed = casemod.changed_originals(c.case)", "    changed = {}", [BREAK]),
     ("끼워 넣은 파일 찾기", C, "    return bad + sorted(now - listed)", "    return bad", [BREAK]),
     ("다 쓴 다음에 바꾸기", C, "        write_private(tmp, data)\n        os.replace(tmp, path)", "        path.unlink(missing_ok=True)\n        write_private(path, data)", [BREAK]),

@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 from . import case as casemod
-from .engines import ADB_QUERIES, MAX_JSON, PACKAGE_RE, reply_problem
+from .engines import ADB_QUERIES, MAX_JSON, PACKAGE_RE, mvt_failed_modules, reply_problem
 from .models import STATUSES, Action, Device, Evidence, Finding, Normalized, Verdict, redact  # noqa: F401 (redact 재노출)
 
 # shortcut: 저장소의 rules/를 직접 읽음(개발 실행 전제), 패키지 배포 시 패키지 데이터로 옮길 것
@@ -121,6 +121,17 @@ def recheck_replies(c: Ctx, summary: dict) -> None:
         adb["status"] = "partial" if adb.get("status") == "ok" else adb.get("status")
         if summary.get("overall") == "completed":
             summary["overall"] = "partial"
+
+
+def recheck_mvt(c: Ctx, summary: dict) -> None:
+    """v0.2.4까지는 멈춘 앱의 기록이 하나도 없는 휴대폰을 'MVT 일부 실패'로 적었다. MVT의 기록을 지금 기준으로 다시 읽는다."""
+    st = summary["stages"]
+    m = st.get("mvt")
+    if m is None or m.get("status") != "warning" or mvt_failed_modules(casemod.safe_join(c.case, "mvt")):
+        return
+    m.update(status="ok", failed=[])
+    if summary.get("overall") == "partial" and all(v.get("status") in ("ok", "skipped") for v in st.values()):
+        summary["overall"] = "completed"
 
 
 # 휴대폰 검사라면 모두 해야 하는 단계. MVT는 mvt()가 따로 말한다
@@ -587,7 +598,8 @@ def analyze(case: Path, rules: dict | None = None) -> Normalized:
         c.fail("검사 요약", "summary.json", "summary.json이 없거나 손상되었습니다")
     summary = _sane_summary(c, summary)
     dev = [Device()]
-    for name, fn in (("ADB 답 확인", lambda: recheck_replies(c, summary)), ("앱 목록 읽기", lambda: app_lists(c, summary)),
+    for name, fn in (("ADB 답 확인", lambda: recheck_replies(c, summary)), ("MVT 기록 확인", lambda: recheck_mvt(c, summary)),
+                     ("앱 목록 읽기", lambda: app_lists(c, summary)),
                      ("검사 단계", lambda: stages(c, summary)), ("기기 정보", lambda: dev.append(device(c))),
                      ("설정", lambda: settings(c)),
                      ("앱", lambda: apps(c, summary)), ("권한", lambda: permissions(c)), ("MVT", lambda: mvt(c, summary)),

@@ -4,7 +4,7 @@
   <p><strong>Mobile Forensics Center</strong></p>
   <p>Android 기기를 공개 포렌식 도구(ADB · AndroidQF · MVT)로 검사하고, 결과를 쉬운 말로 정리해 이 컴퓨터 안에서만 보여 주는 검사 콘솔</p>
   <p>
-    <img src="https://img.shields.io/badge/version-v0.2.4-C43BF5" alt="v0.2.4">
+    <img src="https://img.shields.io/badge/version-v0.3.0-C43BF5" alt="v0.3.0">
     <img src="https://img.shields.io/badge/Ubuntu-22.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04">
     <img src="https://img.shields.io/badge/Windows-10_%7C_11-0078D4" alt="Windows 10, 11">
     <img src="https://img.shields.io/badge/Python-3.12_(uv)-3776AB?logo=python&logoColor=white" alt="Python 3.12, uv">
@@ -234,6 +234,7 @@ python3 scripts/release.py && (cd dist && sha256sum -c SHA256SUMS)              
 | 전체 흐름 (AVD) | `hacknyang scan` ADB → AndroidQF → 무결성 → MVT → 분석 완료, collector 잔존 0, 화면·보고서 일치 — VERIFIED (AVD) |
 | 자동 테스트 | 265개 모두 통과 |
 | 보안 검사 10종 | `hacknyang trust verify` 10/10 PASS (2026-12-10, 커밋 `3602037`): Bandit HIGH·MEDIUM 0, pip-audit 취약점 0, gitleaks 이력·작업 트리 0, ZAP active scan High·Medium·Low 0, ClamAV 파일 3,008개 감염 0, 실제 AVD 검사(430초)를 strace·TShark로 관찰해 외부 통신 0·기기 상태 변경 adb 명령 0, 수집물 해시 불일치 0, 접근 통제 테스트 41개 통과. 이번 실행에서 ZAP가 찾은 보고서 CSP 경고 3건(`style-src 'unsafe-inline'`, meta `frame-ancestors`, Content-Type 누락)은 수정 후 재검사. 같은 날 표준 매핑 정정과 UI 리디자인(커밋 `bac74db`) 뒤에 SAST·비밀정보·DAST·입력 검증·접근 통제 5종만 다시 실행해 PASS(나머지 5종은 위 실행 결과) — [Trust Center 원자료](docs/security/trust.yaml) · [결과표](docs/security/verification.md) |
+| 정답지 채점 (v0.3.0) | @@README@@ — [채점표와 과정](docs/devlog/v0.3.0-answer-key.md) |
 | 엔진 무결성 | `engines verify` 통과: MVT 의존성 34개 PyPI wheel SHA-256 대조 일치, 골든 케이스 회귀 시험(테스트 IOC 양성 30 · 음성 0) |
 | 탐지 실증 | TC-DET-01 기준 상태 · TC-DET-04 테스트 IOC — PASS (AVD). TC-DET-02·03 AVD 조작 대기 |
 | 실기기 | **보류(테스트 기기 확보 후 진행)** — [미션 A~C와 실기기 공통 점검](PROJECT_STATUS.md#3-보류--실기기-미션-ad): 앱·권한 변화 탐지와 대응, 테스트 IOC, 수집본 변조 탐지, 오프라인·케이블 분리. 미션 D(자체 방어)는 합성 자료로 검증 |

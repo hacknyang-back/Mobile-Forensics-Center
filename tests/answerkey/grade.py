@@ -5,6 +5,7 @@ import re
 from collections import Counter
 
 import answers as A
+import phone as P
 
 WARN = {A.SET, A.CHECK, A.SUS, A.IOC}
 
@@ -74,3 +75,17 @@ def _topic(f: dict) -> str:
     if f["status"] == A.FAIL:
         return "본 것을 못 봤다고 함"
     return next((k for k, a in A.PLANTED.items() if any(w in f["title"] for w in a["say"])), "그 밖의 경고")
+
+
+def known(plan: dict, wrong: dict) -> dict:
+    """알고 남겨 둔 잘못된 경고. 못 본 것이 겹쳐 가릴 방법이 없을 때만이고, 모두 '확인해 보라'는 쪽이다."""
+    lost = P.lost(plan)
+    out = []
+    for f in wrong.get("false", []):
+        no_lists = "packages_system" in lost and any(t.get("name") == "packages_third_party" for t in plan["troubles"])
+        if f["id"].startswith("MVT-accessibility") and no_lists:
+            continue  # 앱 목록 둘을 모두 못 읽어 처음부터 있던 앱인지 모른다
+        if f["id"].startswith("MVT-pkg-adb") and plan["emulator"] and "getprop.txt" in lost:
+            continue  # 에뮬레이터인지 적힌 파일이 없다
+        out.append(f)
+    return {k: v for k, v in {**wrong, "false": out}.items() if v}

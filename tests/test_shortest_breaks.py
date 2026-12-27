@@ -9,6 +9,8 @@ from hacknyang import engines, models, scan, web
 from hacknyang.analyze import write
 from hacknyang.compare import compare
 
+QUIET = {"accessibility_services.txt": "null\n", "device_policy.txt": "Enabled Device Admins:\n", "adb_enabled.txt": "0\n"}
+
 
 def summary(**stages) -> dict:
     st = {**OK_STAGES, **stages}
@@ -78,3 +80,21 @@ def test_broken_alert_means_the_match_was_not_finished(tmp_path):
     """MVT 경고 하나를 읽지 못했는데 '알려진 IOC와 일치한 항목 없음'이라고 했다."""
     ids = set(by_id(analyze(make_case(tmp_path, alerts=json.dumps([1])))))
     assert "FAIL-MVT 경고 #0" in ids and "IOC-NONE" not in ids
+
+
+@pytest.mark.parametrize("ioc,said", [({"indicators": 1200, "stale": True, "age_days": 31}, ["IOC-OLD"]), ({"indicators": 1200, "stale": True, "age_days": None}, ["IOC-OLD"]),
+                                      ({"indicators": 0, "stale": True}, ["IOC-EMPTY"]), ({"indicators": 1200, "stale": False, "age_days": 30}, [])])
+def test_old_or_missing_indicators_alone_are_not_green(tmp_path, ioc, said):
+    """안전장치를 빼 보는 시험에서 찾았다: 낡은 지표를 알리는 코드를 빼도 아무 시험도 알아채지 못했다."""
+    n = analyze(make_case(tmp_path, summary=summary(engines={"status": "ok", "ioc": ioc}), adb=QUIET))
+    assert [f.id for f in n.findings if f.status == "검사 실패"] == said and n.verdict.level == ("orange" if said else "green")
+
+
+@pytest.mark.parametrize("patch", ["", "언젠가\n", "2026-12-20\n"])
+def test_old_patch_told_only_by_mvt_is_not_buried(tmp_path, patch):
+    """v0.2.4에서 진짜 MVT의 경고 가운데 사라진 여섯 건이 모두 이것이었다: 조회가 실패한 항목에 경고를 근거로만 붙였다."""
+    say = "This phone has not received security updates for more than six months (last update: 2025-01-01)"
+    n = analyze(make_case(tmp_path, adb={"prop_ro.build.version.security_patch.txt": patch}, alerts=[{"level": "MEDIUM", "module": "aqf_get_prop", "message": say},
+                                                                                                    {"level": "MEDIUM", "module": "getprop", "message": say}]))
+    told = [f for f in n.findings if any(e.path == "mvt/alerts.json" for e in f.evidence)]
+    assert [(f.title, f.status, len(f.evidence)) for f in told] == [("보안 패치가 6개월 넘게 지남", "보안 설정 개선 권장", 2)]

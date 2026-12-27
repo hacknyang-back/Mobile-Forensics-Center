@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """설치 파일을 진짜로 설치하고, 켜 보고, 업데이트하고, 제거해 본다. GitHub의 Windows 실행기 전용.
 
-    python scripts/check_installer.py dist/windows/HackNyang-MFC-Setup-<버전>-x64.exe
+    python scripts/check_installer.py dist/windows/HackNyang-MFC-Setup-<버전>-x64.exe [지난 버전의 설치 파일]
+
+지난 버전의 설치 파일을 주면, 그것을 깔고 검사를 하나 저장한 다음 새 버전을 덮어 깔아 저장한 검사가 그대로 열리는지도 본다.
 
 이 PC의 사용자 폴더에 설치하고 검사 기록 폴더를 지우는 시험이라, GitHub 실행기가 아니거나 HackNyang 제품이 있는 PC에서는 시작하지 않는다."""
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
@@ -77,6 +80,40 @@ def cases() -> list[str]:
     return sorted(p.name for p in (DATA / "cases").glob("2*-*")) if (DATA / "cases").is_dir() else []
 
 
+def files_of(folder: Path) -> dict[str, str]:
+    return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.rglob("*") if p.is_file()}
+
+
+def upgrade(old: Path, new: Path) -> None:
+    """지난 버전을 깔고, 검사를 저장하고, 새 버전을 덮어 깔아 그 검사를 연다."""
+    was, now = (re.search(r"Setup-(.+)-x64", p.name).group(1) for p in (old, new))
+    step(f"지난 버전 {was} 설치", install(old) == 0 and registered() == [was])
+    step("지난 버전으로 예제 검사 저장", subprocess.run([*PY, "hacknyang.scan", "example"], cwd=APP, timeout=300).returncode == 0 and len(cases()) == 1)
+    case = DATA / "cases" / cases()[0]
+    before = files_of(case)
+    step(f"{now}으로 올리기", install(new) == 0 and registered() == [now])
+    p, url = start()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+    opener.open(url, timeout=60).close()
+    base = url.split("?")[0]
+    pages = {}
+    for path in ("cases", f"cases/{case.name}", f"cases/{case.name}/report"):
+        with opener.open(base + path, timeout=60) as r:
+            pages[path] = r.read().decode()
+    p.kill()
+    p.wait(30)
+    step("저장한 검사가 목록에 있음", case.name in pages["cases"])
+    step("저장한 검사가 열리고, 지난 버전이 만든 결과라고 알림", all("v0.2.4까지의 버전이 만든 결과" in t and "예제" in t for k, t in pages.items() if k != "cases"))
+    step("여는 것만으로는 저장한 검사가 한 바이트도 바뀌지 않음", files_of(case) == before)
+    step("새 버전으로 다시 분석", subprocess.run([*PY, "hacknyang.scan", "analyze", case.name], cwd=APP, timeout=300).returncode == 0)
+    after = files_of(case)
+    step("다시 분석해도 결과 파일만 바뀜", {k for k in before | after if before.get(k) != after.get(k)} == {str(Path("report", "normalized.json"))})
+    uninstall("/DELETEDATA")
+    step("올린 버전을 기록까지 제거", wait(lambda: not APP.exists() and not DATA.exists()))
+    if DATA.parent.exists():
+        DATA.parent.rmdir()
+
+
 def main() -> int:
     setup = Path(sys.argv[1]).resolve()
     if os.environ.get("GITHUB_ACTIONS") != "true":
@@ -84,6 +121,8 @@ def main() -> int:
     if APP.exists() or DATA.parent.exists():
         sys.exit("이미 HackNyang 제품이 있는 PC입니다. 기록을 지키려고 시작하지 않습니다.")
     version = re.search(r"Setup-(.+)-x64", setup.name).group(1)
+    if len(sys.argv) > 2:
+        upgrade(Path(sys.argv[2]).resolve(), setup)
 
     step("조용한 설치", install(setup) == 0 and (APP / "src/hacknyang/winapp.py").is_file())
     step("시작 메뉴 바로가기", MENU.is_file())

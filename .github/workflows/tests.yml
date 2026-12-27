@@ -48,6 +48,11 @@ jobs:
       - run: pip install uv
       - run: uv sync --frozen
       - run: uv run --frozen python scripts/compare_synthetic.py --install .mvt-venv
+      - name: 정답지를 진짜 MVT로 채점 (MVT가 말한 경고가 결과에서 사라지지 않는지도 센다)
+        shell: bash
+        run: |
+          mvt=.mvt-venv/bin/mvt-android; [ -f "$mvt" ] || mvt=.mvt-venv/Scripts/mvt-android.exe
+          uv run --frozen python scripts/score_answers.py --count 30 --seed 300 --real-mvt "$mvt" --minutes 12
 
   gitleaks:
     # 비밀번호, 토큰, 키가 Git 이력과 작업 폴더에 들어갔는지 본다. 값은 가리고(--redact) 받은 파일은 SHA-256을 확인한다
@@ -82,8 +87,14 @@ jobs:
       - run: pip install uv
       - name: 설치 파일 만들기 (Inno Setup은 실행기에 들어 있는 것을 쓴다)
         run: python scripts/build_windows.py --iscc "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-      - name: 설치, 켜기, 업데이트, 제거
-        run: python scripts/check_installer.py (Get-ChildItem dist/windows/HackNyang-MFC-Setup-*.exe).FullName
+      - name: 지난 버전의 설치 파일 받기 (올리기 시험용. 공개한 SHA-256과 견준다)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.2.4 --repo hacknyang-back/Mobile-Forensics-Center --dir old --pattern "*-x64.exe"
+          if ((Get-FileHash old/HackNyang-MFC-Setup-0.2.4-x64.exe).Hash -ne "54e5100c038bc076ee17ae848cdf6dcbd04bcba8702aa961f6cc46dc1ff0c20d") { throw "SHA-256이 다름" }
+      - name: 지난 버전에서 올리기, 설치, 켜기, 업데이트, 제거
+        run: python scripts/check_installer.py (Get-ChildItem dist/windows/HackNyang-MFC-Setup-*.exe).FullName old/HackNyang-MFC-Setup-0.2.4-x64.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with:

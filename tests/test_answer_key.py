@@ -1,6 +1,6 @@
 """정답지 채점의 짧은 판(긴 판은 scripts/score_answers.py). 심은 것을 먼저 적고, 그 목록에만 견준다.
 
-"하나라도 맞으면"이 아니라 모두 맞아야 통과한다. 예외는 아래 KNOWN에 까닭과 함께 적은 것뿐이다."""
+"하나라도 맞으면"이 아니라 모두 맞아야 통과한다. 예외는 grade.known()에 까닭과 함께 적은 것뿐이다."""
 import json
 import re
 import sys
@@ -26,20 +26,6 @@ def score(tmp_path, seed, big=False):
     return plan, key, {k: r[k] for k in ("missed", "false", "unseen_ok", "colour") if r[k]}
 
 
-def known(plan: dict, wrong: dict) -> dict:
-    """알고 남겨 둔 잘못된 경고. 못 본 것이 겹쳐 가릴 방법이 없을 때만이고, 모두 '확인해 보라'는 쪽이다."""
-    lost = phone.lost(plan)
-    out = []
-    for f in wrong.get("false", []):
-        no_lists = "packages_system" in lost and any(t.get("name") == "packages_third_party" for t in plan["troubles"])
-        if f["id"].startswith("MVT-accessibility") and no_lists:
-            continue  # 앱 목록 둘을 모두 못 읽어 처음부터 있던 앱인지 모른다
-        if f["id"].startswith("MVT-pkg-adb") and plan["emulator"] and "getprop.txt" in lost:
-            continue  # 에뮬레이터인지 적힌 파일이 없다
-        out.append(f)
-    return {k: v for k, v in {**wrong, "false": out}.items() if v}
-
-
 SHORT = [*range(80), 82, 83, 131, 200]  # 뒤의 네 대에는 앞의 80대에 없던 항목이 있다(test_short_run_covers_every_planted_thing)
 
 
@@ -49,13 +35,13 @@ def test_everything_planted_is_said_and_nothing_else(tmp_path, part):
         d = tmp_path / str(seed)
         d.mkdir()
         plan, _, wrong = score(d, seed)
-        assert known(plan, wrong) == {}, (seed, plan["troubles"])
+        assert grade.known(plan, wrong) == {}, (seed, plan["troubles"])
 
 
 @pytest.mark.parametrize("seed", [1, 2])
 def test_phones_with_more_than_300_apps_are_read_completely(tmp_path, seed):
     plan, _, wrong = score(tmp_path, seed, big=True)
-    assert len(plan["apps"]) > 280 and known(plan, wrong) == {}
+    assert len(plan["apps"]) > 280 and grade.known(plan, wrong) == {}
 
 
 def test_short_run_covers_every_planted_thing():
