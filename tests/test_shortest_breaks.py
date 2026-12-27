@@ -169,7 +169,7 @@ def test_unreadable_service_name_is_said(tmp_path):
     assert [f.id for f in n.findings if f.status == "검사 실패"] == ["FAIL-접근성 서비스"] and n.verdict.level == "orange"
 
 
-@pytest.mark.parametrize("account", ["kim.min.ji.90@DESKTOP", "kim.min.ji.90@gmail.com", "kim.min.ji@a.b", "a.b.c-d.e@x"])
+@pytest.mark.parametrize("account", ["kim.min.ji.90@DESKTOP", "kim.min.ji.90@example.com", "kim.min.ji@a.b", "a.b.c-d.e@x"])
 def test_no_part_of_an_account_is_shown(account):
     assert models.redact(f"host key ({account}) of com.example.my.app") == "host key (<account>) of com.example.my.app"
 
