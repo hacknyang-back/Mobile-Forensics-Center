@@ -44,7 +44,8 @@ GUARDS = [
     ("시리얼 가리기", S, "            return engines.mask(s, self.secrets)", "            return s", [BREAK]),
     ("계정과 키 가리기", M, "        s = rx.sub(rep, s)\n    return s", "        pass\n    return s", [BREAK]),
     ("안 보이는 글자 바꾸기", M, '    return _ODD.sub("\\ufffd", s)', "    return s", [BREAK]),
-    ("볼 길이에 한도 두기", M, "MAX_REDACT = 4000", "MAX_REDACT = 10**9", [BREAK]),
+    # 두 겹이라 하나만 빼면 다른 하나가 막아 준다 → 함께 뺀다
+    ("긴 글의 두 겹 안전장치", M, ("MAX_REDACT = 4000", r"(?<![\w.+-])[\w.+-]++@[\w.-]+"), ("MAX_REDACT = 10**9", r"[\w.+-]+@[\w.-]+"), [SHORT]),
     ("비교할 때 못 본 것 가리기", "src/hacknyang/compare.py", "    if failed is None:\n        return set(QUERIES)", "    return set()", [BREAK]),
 ]
 
@@ -66,11 +67,15 @@ def main() -> int:
                                   text=True, encoding="utf-8", errors="replace", timeout=1200)
         for name, file, old, new, files in todo:
             src = (box / file).read_text("utf-8")
-            if src.count(old) != 1:
+            olds, news = (old, new) if isinstance(old, tuple) else ((old,), (new,))
+            if any(src.count(x) != 1 for x in olds):
                 print(f"자리를 못 찾음: {name}")
                 missed.append(name)
                 continue
-            (box / file).write_text(src.replace(old, new), "utf-8", newline="\n")
+            out = src
+            for x, y in zip(olds, news, strict=True):
+                out = out.replace(x, y)
+            (box / file).write_text(out, "utf-8", newline="\n")
             try:
                 r = test(files)
                 by = next((ln.split("::")[1].split(" ")[0] for ln in r.stdout.splitlines() if ln.startswith("FAILED")), "")

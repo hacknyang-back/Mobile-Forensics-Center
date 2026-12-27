@@ -218,3 +218,10 @@ def test_app_is_said_even_when_both_app_lists_are_lost(tmp_path):
     f = by_id(n)
     assert "확인하지 못했습니다" in f["PERM-accessibility_services-com.evil.spy"].detail
     assert {"FAIL-앱 목록", "STAGE-adb"} == {f.id for f in n.findings if f.status == "검사 실패"}
+
+
+def test_long_text_without_an_account_is_quick():
+    """안전장치를 빼 보는 시험에서 찾았다: 큰 자료 시험은 멈춰 버려서, 틀렸다고 말하지 못했다."""
+    t = time.monotonic()
+    models.redact("_" * 60_000)  # 영어 글자는 긴 키로 먼저 가려진다
+    assert time.monotonic() - t < 1
