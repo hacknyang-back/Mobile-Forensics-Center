@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, "feature/**"]
   pull_request:
+  workflow_dispatch: # 버튼으로 돌리면 긴 판까지 한다
 permissions:
   contents: read
 jobs:
@@ -53,6 +54,35 @@ jobs:
         run: |
           mvt=.mvt-venv/bin/mvt-android; [ -f "$mvt" ] || mvt=.mvt-venv/Scripts/mvt-android.exe
           uv run --frozen python scripts/score_answers.py --count 30 --seed 300 --real-mvt "$mvt" --minutes 12
+
+  long:
+    # 긴 판(1시간 안): 규칙 깨 보기 열 배, 안전장치를 하나씩 빼 보기. 버튼으로 돌리거나 커밋 글에 [긴 판]이 있을 때만
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[긴 판]'))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+        what: [break, guards]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+      LOGNAME: mfc-ci
+      WHAT: ${{ matrix.what }}
+      HACKNYANG_FUZZ: ${{ matrix.what == 'break' && '10' || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install uv
+      - run: uv sync --frozen
+      - shell: bash
+        run: |
+          if [ "$WHAT" = break ]; then uv run --frozen pytest -q -rs --durations=5 tests/test_break_rules.py
+          else uv run --frozen python scripts/remove_guards.py; fi
 
   gitleaks:
     # 비밀번호, 토큰, 키가 Git 이력과 작업 폴더에 들어갔는지 본다. 값은 가리고(--redact) 받은 파일은 SHA-256을 확인한다
