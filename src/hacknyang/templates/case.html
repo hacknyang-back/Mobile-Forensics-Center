@@ -8,6 +8,7 @@
 <a class="btn secondary" href="/cases/{{ n.case_id }}/report">{{ U.icon("eye") }}보고서 보기</a>
 <form class="noprint" method="post" action="/cases/{{ n.case_id }}/report"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ U.icon("download") }}보고서 저장</button></form>
 {% endcall %}
+{{ F.old_result(n, csrf) }}
 {{ F.verdict(n) }}
 {{ F.engine_line(n) }}
 <details class="more">

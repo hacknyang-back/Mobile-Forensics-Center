@@ -5,7 +5,7 @@ import pytest
 
 from hacknyang.analyze import analyze
 from hacknyang.compare import compare
-from test_analyze import OK_STAGES, make_case
+from test_analyze import OK_STAGES, failed, make_case
 
 KEYS = ("third", "accessibility", "notification", "admin")
 
@@ -77,7 +77,7 @@ def test_successful_empty_app_list_is_still_a_removal(tmp_path):
 def test_failed_app_list_query_is_not_reported_as_zero_apps(tmp_path):
     n = analyze(case(tmp_path, "b", {"packages_third_party.txt": ""}, adb_stage=["packages_third_party"]))
     assert "APP-LIST" not in {f.id for f in n.findings}
-    assert any(f.status == "검사 실패" and "앱 목록" in f.title for f in n.findings)
+    assert failed(n) == ["FAIL-앱 목록", "STAGE-adb"]
     assert "사용자 설치 앱 0개" not in json.dumps(n.model_dump(mode="json"), ensure_ascii=False)
 
 

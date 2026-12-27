@@ -59,7 +59,8 @@ def test_scan_184_partial_module_is_not_reported_as_complete(fakes, monkeypatch)
     assert s["stages"]["androidqf"]["status"] == "warning" and s["stages"]["androidqf"]["failed"] == ["bugreport"]
     assert s["stages"]["mvt"]["status"] == "ok"
     n = json.loads((case / "report" / "normalized.json").read_text("utf-8"))
-    assert any(f["id"] == "STAGE-androidqf" and "bugreport" in json.dumps(f) for f in n["findings"])
+    failed = [f for f in n["findings"] if f["status"] == "검사 실패" and f["id"].startswith("STAGE-")]
+    assert [f["id"] for f in failed] == ["STAGE-androidqf"] and "bugreport" in failed[0]["detail"]
 
 
 def test_scan_184_no_archive_is_failed(fakes, monkeypatch):

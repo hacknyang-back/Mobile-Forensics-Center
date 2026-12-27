@@ -30,7 +30,7 @@
   <table><tbody>
     <tr><th>요약 판정</th><td>{{ LEVELS[r.after.verdict] if r.after.verdict in LEVELS else '-' }}</td></tr>
     <tr><th>사용자 설치 앱 수</th><td>{% for who, label in [("raw", "원본"), ("hacknyang", "HackNyang")] %}{{ label }} {% for x in r.third_party_count[who] %}{{ "확인하지 못함" if x is none else x }}{% if not loop.last %} → {% endif %}{% endfor %}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
-    <tr><th>실제 IOC 일치</th><td>{{ r.after.ioc_real }}건, 악성 판정 항목 {{ r.after.malicious_status|length }}건</td></tr>
+    <tr><th>실제 IOC 일치</th><td>{{ "확인하지 못함" if r.after.ioc_real is none else r.after.ioc_real ~ "건" }}, 악성 판정 항목 {{ r.after.malicious_status|length }}건</td></tr>
     <tr><th>테스트 IOC 일치</th><td>{{ r.after.ioc_test|length }}종(실제 탐지 아님)</td></tr>
   </tbody></table>
 </section>

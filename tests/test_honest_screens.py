@@ -246,7 +246,7 @@ def test_old_result_does_not_say_zero_apps(client, tmp_path, stage):
     n = web.load_normalized(case)
     real = [f for f in n.findings if not f.test_ioc]
     assert n.counts == {k: sum(f.status == k for f in real) for k in n.counts}
-    assert n.verdict.level == "orange" and any("FAIL-앱 목록" in a.findings for a in n.verdict.actions)
+    assert n.verdict.level == "orange" and ["FAIL-앱 목록" in a.findings for a in n.verdict.actions].count(True) == 1
 
 
 def test_old_result_with_too_many_apps(tmp_path):

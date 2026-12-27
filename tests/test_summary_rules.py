@@ -181,7 +181,7 @@ def test_test_ioc_and_emulator_only_do_not_change_verdict(tmp_path):
     n = analyze(case_with(tmp_path, getprop=EMU, alerts=alerts,
                           adb=green_adb(**{"prop_ro.build.type.txt": "userdebug\n"})))
     assert n.verdict.level == "green"
-    assert any(f.context_only for f in n.findings) and any(f.test_ioc for f in n.findings)
+    assert [f.id for f in n.findings if f.context_only] == ["SYS-BUILD", "MVT-root-binary-1"] and [f.id for f in n.findings if f.test_ioc] == ["IOC-0"]
 
 
 def test_actions_capped_at_five(tmp_path):

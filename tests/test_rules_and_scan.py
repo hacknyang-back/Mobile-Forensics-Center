@@ -111,7 +111,7 @@ def test_manifest_detects_tamper(tmp_path):  # TC-SEC-19
 
 def test_hashes_csv_on_fixture_ignores_command_log():  # ISSUE-09
     r = C.check_hashes_csv(FIX / "dryrun-synthetic" / "acquisition")
-    assert r["present"] and r["mismatch"] == 0 and r["unparsed_rows"] == 0 and r["match"] > 0
+    assert r["present"] and r["mismatch"] == 0 and r["unparsed_rows"] == 0 and r["match"] == 10  # 기록된 파일 12개에서 command.log와 자기 자신을 뺀 모두
 
 
 def test_find_acquisition_ignores_inner_zip(tmp_path):  # ISSUE-06

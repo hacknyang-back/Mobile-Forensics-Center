@@ -63,9 +63,10 @@ def hn(case: Path) -> dict | None:
     for f, k in PERMS.items():
         pre = "PERM-admin-" if k == "admin" else f"PERM-{f}-"
         out[k] = {i[len(pre):] for i in fs if i.startswith(pre)}
-    iocs = [f for f in n["findings"] if f["id"].startswith("IOC-") and f["id"] != "IOC-NONE"]
+    iocs = [f for f in n["findings"] if f["id"].startswith("IOC-") and f["status"] == "침해 지표 일치"]
     out["ioc_test"] = sorted({e["value"] for f in iocs if f["test_ioc"] for e in f["evidence"]})
-    out["ioc_real"] = sum(not f["test_ioc"] for f in iocs)
+    real = sum(not f["test_ioc"] for f in iocs)
+    out["ioc_real"] = real if real or "IOC-NONE" in fs else None  # 대조를 끝내지 못했으면 0건이 아니라 모른다
     out["verdict"] = (n.get("verdict") or {}).get("level")
     out["malicious_status"] = sorted(f["id"] for f in n["findings"]
                                      if f["status"] in ("의심 흔적 발견", "침해 지표 일치") and not f["test_ioc"])

@@ -129,7 +129,7 @@ def test_case_path_traversal(env, bad):
     client, _, _ = env
     login(client)
     r = client.get(f"/cases/{bad}")
-    assert "결과 없음" in r.text or r.status_code == 404
+    assert r.status_code == 404 if "%2F" in bad else ("결과 없음" in r.text and "다시 분석" not in r.text and "/analyze" not in r.text), r.text[:300]
 
 
 def test_case_page_escapes_engine_text(env):  # 13.5 XSS

@@ -19,6 +19,7 @@ from . import analyze
 from . import case as casemod
 from . import enginelock, engines, osplat
 from . import androidqf as aqf
+from .models import clean
 
 CASES_LABEL = r"%LOCALAPPDATA%\HackNyang\MFC\cases" if osplat.IS_WINDOWS else "~/HackNyangLab/cases/"
 CONSENT_TEXT = (
@@ -50,17 +51,17 @@ class Run:
 
     def say(self, msg: str) -> None:
         if not self.quiet:
-            print(msg, flush=True)
+            print(clean(msg).replace("\n", " "), flush=True)  # 엔진과 휴대폰의 글이 섞여도 한 줄은 한 줄이다
 
     def log_cmd(self, stage: str, cmd: engines.Cmd) -> None:
         """실행 명령 기록(01 문서 13.1): 시리얼 마스킹, 경로는 <case>/~ 로 축약."""
-        def clean(s: str) -> str:
+        def short(s: str) -> str:
             for p in (*self.views, self.case, osplat.plain_path(self.case)):
                 s = s.replace(str(p), "<case>")
             s = s.replace(str(Path.home()), "~")
             return engines.mask(s, self.secrets)
-        rec = {"stage": stage, "args": [clean(a) for a in cmd.args], "rc": cmd.rc,
-               "duration_s": cmd.duration_s, "timed_out": cmd.timed_out, "stderr": clean(cmd.err)}
+        rec = {"stage": stage, "args": [short(a) for a in cmd.args], "rc": cmd.rc,
+               "duration_s": cmd.duration_s, "timed_out": cmd.timed_out, "stderr": short(cmd.err)}
         with open(self.cmdlog, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
@@ -399,14 +400,16 @@ def finish(r: Run, started: str, opts: argparse.Namespace) -> int:
         casemod.write_private(casemod.safe_join(r.case, "summary.json"),
                               json.dumps(summary, ensure_ascii=False, indent=1).encode())
     except OSError as e:
-        r.say(f"[저장] summary.json을 쓰지 못했습니다({errno.errorcode.get(e.errno, 'OSError')}). 결과: {overall}")
+        r.say(f"[저장] summary.json을 쓰지 못했습니다({errno.errorcode.get(e.errno, 'OSError')}).")
+        r.say("결과: failed — 검사 기록을 저장하지 못해 결과를 볼 수 없습니다. 디스크 공간과 권한을 확인하고 다시 검사하세요.")
         return 2
     r.say("[HackNyang — 자체 분석] 결과 통합 중")
     try:
         n = analyze.analyze(r.case)
         analyze.write(r.case, n)
         r.say("[HackNyang] " + ", ".join(f"{k} {v}" for k, v in n.counts.items() if v))
-    except Exception as e:  # 분석 실패는 검사 결과를 바꾸지 않고 기록만(재분석: hacknyang analyze)
+    except Exception as e:  # 검사 기록은 그대로 둔다(재분석: hacknyang analyze). 볼 결과가 없으므로 완료라고 하지 않는다
+        overall, code = ("partial", 1) if code == 0 else (overall, code)
         r.say(f"[HackNyang] 분석 실패({type(e).__name__}) — hacknyang analyze {r.case_id}로 다시 실행")
     r.say(f"결과: {overall} — {json.dumps(st, ensure_ascii=False)}")
     r.say(f"요약: <case>/summary.json (케이스 {r.case_id})")

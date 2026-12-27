@@ -83,6 +83,11 @@ class Finding(BaseModel):
     test_ioc: bool = False  # 교육용 테스트 IOC 결과. 실제 탐지와 분리 표시
     context_only: bool = False  # 에뮬레이터·개발 빌드 때문일 가능성이 큰 경고: 요약 판정에서 제외, 상세에만 표시
 
+    @field_validator("id", mode="before")
+    @classmethod
+    def _id(cls, v):
+        return clean(v) if isinstance(v, str) else v
+
     @field_validator("title", "detail", mode="before")
     @classmethod
     def _plain(cls, v):  # 기기에서 온 이름이 섞일 수 있다

@@ -154,7 +154,7 @@ def acquisition_gaps(acq: Path) -> dict[str, str]:
 
 
 # 원본 폴더마다의 해시 목록. adb와 mvt는 v0.3.0부터 만든다
-MANIFESTS = {"acquisition": "acquisition.sha256", "adb": "adb.sha256", "mvt": "mvt.sha256"}
+MANIFESTS = {"acquisition": "acquisition.sha256", "acquisition-archive": "archive.sha256", "adb": "adb.sha256", "mvt": "mvt.sha256"}
 
 
 def changed_originals(case: Path) -> dict[str, int]:

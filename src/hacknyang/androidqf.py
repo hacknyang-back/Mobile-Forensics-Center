@@ -250,5 +250,5 @@ def incomplete_modules(acq: Path) -> list[str]:
     try:
         rows = json.loads((acq / "acquisition.json").read_text("utf-8")).get("module_results") or []
         return [str(m["name"])[:40] for m in rows if m.get("status") not in ("completed", "skipped")]
-    except (OSError, ValueError, AttributeError, TypeError, KeyError):
-        return []
+    except (OSError, ValueError, AttributeError, TypeError, KeyError, RecursionError):
+        return ["acquisition.json을 읽지 못함"]  # 모든 모듈이 끝났는지 알 수 없다

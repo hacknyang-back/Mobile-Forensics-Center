@@ -140,8 +140,8 @@ def step_states(lines: list[str], running: bool) -> dict[str, str]:
         bad.add(last)  # 끝맺지 못하고 멈춤
 
     def state(i: int) -> str:
-        if last < 0 or (running and i > last):
-            return ""
+        if not lines or (running and i > last):
+            return ""  # 검사를 시작하지 않았거나 아직 차례가 아니다
         if running and i == last:
             return "now"
         return "notrun" if i not in seen else "fail" if i in bad else "done"
@@ -156,6 +156,12 @@ def load_normalized(case: Path) -> Normalized | None:
         return analyze.correct_saved(case, Normalized.model_validate_json(p.read_bytes()))
     except ValueError:
         return None
+
+
+def checked(case: Path) -> Normalized | None:
+    """결과 한 건을 보여 주거나 보고서로 저장할 때: 원본이 검사할 때 그대로인지도 다시 본다(목록에서는 하지 않는다)."""
+    n = load_normalized(case)
+    return analyze.with_originals_checked(case, n) if n else None
 
 
 def list_cases(root: Path, limit: int = 200) -> list[dict]:
@@ -433,7 +439,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     @app.get("/cases/{case_id}")
     def show_case(case_id: str):
         case = case_or_404(case_id)
-        n = load_normalized(case) if case else None
+        n = checked(case) if case else None
         if n is None:
             return nav_page("message.html", "cases", title="분석 결과 없음",
                         text="이 케이스는 아직 분석되지 않았습니다(예전 버전으로 검사한 케이스).",
@@ -457,7 +463,7 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
     @app.get("/cases/{case_id}/report")
     def view_report(case_id: str):
         case = case_or_404(case_id)
-        n = load_normalized(case) if case else None
+        n = checked(case) if case else None
         if n is None:
             return PlainTextResponse("not found", status_code=404)
         resp = HTMLResponse(render_report(n))
@@ -469,12 +475,11 @@ def create_app(root: Path, port: int, token: str, connect: str | None = None) ->
         if await form_of(request) is None:
             return PlainTextResponse("bad csrf token", status_code=403)
         case = case_or_404(case_id)
-        n = load_normalized(case) if case else None
+        n = checked(case) if case else None
         if n is None:
             return PlainTextResponse("not found", status_code=404)
         out = casemod.safe_join(case, "report", "report.html")
-        out.unlink(missing_ok=True)
-        casemod.write_private(out, render_report(n).encode())
+        casemod.replace_private(out, render_report(n).encode())
         console.audit(root, "report_save", n.case_id)
         return nav_page("message.html", "reports", title="보고서 저장됨", text=f"케이스 {n.case_id}의 report/report.html에 저장했습니다.",
                     back=f"/cases/{n.case_id}")

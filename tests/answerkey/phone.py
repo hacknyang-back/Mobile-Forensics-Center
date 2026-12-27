@@ -153,7 +153,7 @@ def _troubles(r: random.Random, p: dict) -> list[dict]:
             name = r.choice([*KIND, "processes", "prop_ro.build.version.security_patch"])
             how = r.choice(["fail", "text", "empty", "half"] if name in ("packages_third_party", "device_policy")
                            else ["fail", "text", "empty"] if name in KIND else ["fail"])
-            # 빈 답이 "하나도 없다"는 뜻일 수 있는 것은 못 본 것인지 알 수 없다 → 앱 목록과 알림 설정의 빈 답은 심지 않는다
+            # 앱 목록의 빈 답은 "하나도 없다"는 뜻일 수 있어 못 본 것인지 알 수 없다 → 심지 않는다
             if how == "empty" and name in ("packages_third_party",):
                 how = "text"
             out[name] = {"kind": "query", "name": name, "how": how}
@@ -189,6 +189,8 @@ def lost(p: dict) -> set[str]:
     if any(x["kind"] == "mvt" and x["how"] != "module" for x in t) or any(x["kind"] == "aqf" and x["how"] == "dead" for x in t) or broken_zip(p):
         gone |= {"mvt"}
     gone |= {"mvt:" + x["name"] for x in t if x["kind"] == "mvt" and x["how"] == "module"}
+    if any(x["kind"] == "aqf" and x["how"] == "dead" for x in t):  # 수집이 멈추면 수집 파일이 하나도 없다
+        gone |= set(ACQ_FILES)
     return gone
 
 
@@ -374,12 +376,12 @@ def adb_answer(p: dict, name: str) -> tuple[int, bytes]:
     t = next((x for x in p["troubles"] if x["kind"] == "query" and x["name"] == name), {"how": ""})
     if t["how"] == "fail":
         return 1, b""
-    if t["how"] == "empty":
-        return 0, b"\n"
+    if t["how"] == "empty":  # 접근성과 알림 설정은 줄 바꿈 하나면 "하나도 없다"는 답이다. 한 글자도 없어야 답이 없는 것이다
+        return 0, b"" if name in ("accessibility_services", "notification_listeners") else b"\n"
     if t["how"] == "text":
         return 0, _enc(p, ERROR_TEXT[KIND[name]].format(name=name))
     half = t["how"] == "half"
-    comp = lambda ns: ":".join(f"{n}/{n}.Service" if i % 2 else f"{n}/.Service" for i, n in enumerate(ns)) or "null"  # noqa: E731
+    comp = lambda ns: ":".join(f"{n}/{n}.Service" if i % 2 else f"{n}/.Service" for i, n in enumerate(ns))  # noqa: E731
     patch = (today() - timedelta(days=p["patch_age"])).isoformat()
     if name == "packages_third_party":
         tail = "  uid:10{:03d}" if p["sdk"] in (30, 33) else ""
@@ -391,8 +393,9 @@ def adb_answer(p: dict, name: str) -> tuple[int, bytes]:
     text = {
         "packages_system": "".join(f"package:{n}\n" for n in SYSTEM_APPS),
         "packages_paths": "".join(f"package:/data/app/{a['name']}/base.apk={a['name']}\n" for a in p["apps"]) or "package:/system/app/a.apk=android\n",
-        "accessibility_services": comp(p["acc"]) + "\n",
-        "notification_listeners": comp(p["notif"]) + "\n",
+        # 정한 적이 없으면 "null", 켰다가 모두 껐으면 빈 줄
+        "accessibility_services": (comp(p["acc"]) or ("" if p["acc_off"] else "null")) + "\n",
+        "notification_listeners": (comp(p["notif"]) or ("" if p["sdk"] % 2 else "null")) + "\n",
         "adb_enabled": "1\n" if p["usb"] else "0\n",
         "development_settings_enabled": "1\n" if p["usb"] else "0\n",
         "device_policy": _policy(p, half),
@@ -431,6 +434,7 @@ def _key(user: str) -> tuple[str, str]:
 
 
 OWN_KEY = "trace@this-pc"
+MADE = (2026, 12, 1, 10, 0, 0)  # ZIP에 적는 시각. 같은 계획이면 언제 만들어도 같은 바이트다
 TOMBSTONE = """*** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
 Build fingerprint: 'example/syn/syn:16/AAA/1:user/release-keys'
 Revision: '0'
@@ -469,10 +473,10 @@ def _bugreport(p: dict) -> bytes:
         + "------ PROCESSES AND THREADS (ps -A -T) ------\nLABEL USER PID TID PPID VSZ RSS WCHAN ADDR S PRI NI RTPRIO SCH PCY TIME CMD\n")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("main_entry.txt", "bugreport-syn.txt")
-        z.writestr("bugreport-syn.txt", dumpstate)
+        z.writestr(zipfile.ZipInfo("main_entry.txt", MADE), "bugreport-syn.txt")
+        z.writestr(zipfile.ZipInfo("bugreport-syn.txt", MADE), dumpstate)
         if p["crash_record"]:  # 앱이 멈춘 기록. 멈춘 적이 없는 휴대폰에는 없다
-            z.writestr("FS/data/tombstones/tombstone_00", TOMBSTONE)
+            z.writestr(zipfile.ZipInfo("FS/data/tombstones/tombstone_00", MADE), TOMBSTONE)
     return buf.getvalue()
 
 

@@ -127,15 +127,18 @@ ADB_QUERIES: dict[str, list[str]] = {
 
 # 종료 코드는 0인데 답 대신 오류 문장이 온 경우(Android의 dumpsys·cmd가 실제로 이렇게 한다)
 _REPLY_ERROR = re.compile(
-    r"^(?:Can't find service: |cmd: |Failure calling service|Failed transaction|Error(?: |:)|error: |Security exception: |"
+    r"^(?!\s)(?:Can't find service: |cmd: |Failure calling service|Failed transaction|Error(?: |:)|error: |Security exception: |"
     r"Exception occurred while |java\.lang\.\w+Exception|android\.os\.\w+Exception|Permission Denial|Permission denied|Unable to find package: |"
     r"\*\*\* SERVICE '[^'\n]{0,80}' DUMP TIMEOUT|/system/bin/sh: |sh: )", re.M)
 _REPLY_SHAPE = {  # 조회가 성공했으면 반드시 있는 모양
-    "packages_third_party": re.compile(r"\s*\Z|^package:", re.M),  # 사용자 앱이 하나도 없으면 빈 답이 맞다
+    "packages_third_party": re.compile(r"\A\s*+\Z|^package:", re.M),  # 사용자 앱이 하나도 없으면 빈 답이 맞다
     "packages_system": re.compile(r"^package:", re.M),
+    # settings는 정한 적이 없으면 "null", 마지막 서비스를 꺼서 빈 글이면 줄 바꿈 하나를 답한다. 한 글자도 없으면 답이 오지 않은 것이다
+    "accessibility_services": re.compile(r"[\s\S]"),
+    "notification_listeners": re.compile(r"[\s\S]"),
     "adb_enabled": re.compile(r"\S"),  # 정한 적이 없으면 "null"이라고 답한다. 빈 답은 답이 아니다
     "development_settings_enabled": re.compile(r"\S"),
-    "device_policy": re.compile(r"Device Policy Manager|Enabled Device Admins|admin=ComponentInfo|^\s*[\w.]+/[\w.$]+:?\s*$", re.M),
+    "device_policy": re.compile(r"Device Policy Manager|Enabled Device Admins|admin=ComponentInfo|^[ \t]*[\w.]++/[\w.$]++:?[ \t\r]*$", re.M),
 }
 
 

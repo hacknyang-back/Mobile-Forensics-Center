@@ -123,7 +123,25 @@ def recheck_replies(c: Ctx, summary: dict) -> None:
             summary["overall"] = "partial"
 
 
+# 휴대폰 검사라면 모두 해야 하는 단계. MVT는 mvt()가 따로 말한다
+WHOLE_SCAN = ("engines", "device", "adb", "androidqf", "collector_residue", "integrity", "integrity_after_mvt")
+
+
+def not_done(c: Ctx, summary: dict) -> None:
+    """기록이 없거나 건너뛴 단계. 실패라고 적히지 않았다고 해서 한 것은 아니다."""
+    if not summary["stages"] or summary.get("mode") in ("dry-run", "example"):
+        return
+    left = [STAGE_KO[n] for n in WHOLE_SCAN if summary["stages"].get(n, {}).get("status") in (None, "skipped")]
+    if left:
+        c.add("STAGE-not-done", "검사", f"하지 않은 검사 단계 {len(left)}개", "검사 실패",
+              f"하지 않은 단계: {', '.join(left)}. 이 단계는 결과가 없는 것이지 문제가 없다는 뜻이 아닙니다.",
+              [Evidence(source="hacknyang", path="summary.json", locator="stages")])
+        if summary.get("overall") == "completed":
+            summary["overall"] = "partial"
+
+
 def stages(c: Ctx, summary: dict) -> None:
+    not_done(c, summary)
     for name, info in summary.get("stages", {}).items():
         st = info.get("status")
         if name == "acquisition_files":
@@ -134,7 +152,7 @@ def stages(c: Ctx, summary: dict) -> None:
                   f"사유: {redact(str(info.get('reason') or info.get('missing') or _names(info.get('failed') or '기록 없음')))}", ev)
         elif st == "partial" and info.get("package_dumps_capped") is True and not info.get("failed") and unread_apps(c):
             continue  # 실패한 조회는 없고 앱이 많아 다 못 봤을 뿐이다 → permission_limit()이 알린다
-        elif st in ("partial", "warning"):
+        elif st not in ("ok", "skipped", None):  # 일부 실패, 또는 모르는 상태. 모르면 다 했다고 하지 않는다
             c.add(f"STAGE-{name}", "검사", f"{STAGE_KO.get(name, name)} 일부 실패", "검사 실패",
                   f"실패 항목: {_names(info.get('failed') or info.get('hashes_csv') or '기록 없음')}. "
                   "이 항목은 결과가 없는 것이지 문제가 없다는 뜻이 아닙니다.", ev)
@@ -301,7 +319,7 @@ def apps(c: Ctx, summary: dict) -> None:
             ("device_policy", "admin", "기기 관리자", "device_admin")):
         rel = f"adb/{fname}.txt"
         t = c.text(rel)
-        if t is None or not t.strip() or fname in failed:  # 일부만 온 답이면 읽은 데까지는 아래에서 말한다
+        if t is None or reply_problem(fname, t) or fname in failed:  # 일부만 온 답이면 읽은 데까지는 아래에서 말한다
             c.fail(what, rel, f"{what} 조회가 실패했거나 답이 없거나 비어 있습니다")
         for pkg in sorted({m.group(1) for m in COMPONENT_RE.finditer(t or "")}):
             mine = c.user_app(pkg)
@@ -385,11 +403,12 @@ def mvt(c: Ctx, summary: dict) -> None:
         return c.fail("MVT 결과", "mvt/alerts.json", "alerts.json 형식이 올바르지 않습니다")
     levels = c.rules["mvt_levels"]
     prefix = c.rules["test_ioc_file_prefix"]
-    real_ioc = 0
+    real_ioc, broken = 0, False
     seen: dict[tuple[str, str], Finding] = {}
     iocs: dict[tuple[str, str], Finding] = {}
     for i, a in enumerate(alerts):
         if not isinstance(a, dict):
+            broken = True
             c.fail(f"MVT 경고 #{i}", "mvt/alerts.json", "항목 형식 오류")
             continue
         mi = a.get("matched_indicator")
@@ -411,7 +430,7 @@ def mvt(c: Ctx, summary: dict) -> None:
                   test_ioc=test)
         else:
             mvt_alert(c, i, module, level, str(a.get("message", "")), ev, seen)
-    if real_ioc == 0 and st == "ok" and not gaps and c.get("IOC-EMPTY") is None:  # 읽지 못한 모듈이나 파일이 있으면 '일치 없음'이라고 말하지 않는다
+    if real_ioc == 0 and st == "ok" and not gaps and not broken and c.get("IOC-EMPTY") is None:  # 읽지 못한 모듈이나 파일이 있으면 '일치 없음'이라고 말하지 않는다
         c.add("IOC-NONE", "포렌식", "알려진 IOC와 일치한 항목 없음", "특이사항 없음",
               "현재 IOC 목록 기준 일치 없음. 감염되지 않았다는 보증은 아닙니다.",
               [Evidence(source="mvt", path="mvt/info.json")])

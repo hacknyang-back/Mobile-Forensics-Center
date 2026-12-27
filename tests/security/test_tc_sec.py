@@ -53,7 +53,8 @@ def test_tc_sec_08_engine_error_on_corrupt_input_is_failure(fakes, monkeypatch):
     code, case = scan(fakes)
     n = json.loads((case / "report" / "normalized.json").read_text())
     assert code == 2 and n["verdict"]["level"] != "green"
-    assert any(f["id"] == "STAGE-mvt" and f["status"] == "검사 실패" for f in n["findings"])
+    assert [f["id"] for f in n["findings"] if f["status"] == "검사 실패" and f["id"].startswith("STAGE-")] == ["STAGE-mvt"]
+    assert "IOC-NONE" not in {f["id"] for f in n["findings"]}
 
 
 # TC-SEC-09 조작된 AndroidQF·HackNyang 입력: 예외로 중단되지 않고 부분 결과
@@ -71,7 +72,7 @@ def test_tc_sec_09_manipulated_inputs(tmp_path, name, data):
     n = analyze(case)  # 예외 없이 결과가 나와야 함
     assert n.findings and n.verdict is not None
     if name == "summary.json":
-        assert any(f.status == "검사 실패" for f in n.findings)
+        assert "FAIL-검사 요약" in {f.id for f in n.findings if f.status == "검사 실패"} and n.verdict.level != "green"
 
 
 # TC-SEC-10 조작된 MVT 결과: 빈 파일, 예상 밖 필드·타입 → 오판(특이사항 없음) 없음
@@ -81,9 +82,9 @@ def test_tc_sec_10_manipulated_mvt(tmp_path, raw):
     n = analyze(make_case(tmp_path, alerts=raw))
     ids = {f.id: f for f in n.findings}
     if raw in ("", "null"):
-        assert "IOC-NONE" not in ids and any(f.status == "검사 실패" for f in n.findings)
+        assert "IOC-NONE" not in ids and [i for i, f in ids.items() if f.status == "검사 실패"] in (["FAIL-MVT"], ["FAIL-MVT 결과"])
     else:
-        assert any(f.id.startswith("MVT-") for f in n.findings)  # 버리지 않고 확인 대상으로 남김
+        assert [f.status for i, f in ids.items() if i.startswith("MVT-")] == ["확인 필요"]  # 버리지 않고 확인 대상으로 남김
 
 
 # TC-SEC-11 XSS 변형 (svg/속성 탈출)
@@ -111,7 +112,7 @@ def test_tc_sec_18_test_ioc_isolated(tmp_path):
     alerts = [{"level": "CRITICAL", "module": "m", "message": "x",
                "matched_indicator": {"stix2_file_name": "/d/hacknyang-test-edu.stix2"}}]
     n = analyze(make_case(tmp_path, alerts=alerts))
-    f = next(f for f in n.findings if f.test_ioc)
+    f, = (f for f in n.findings if f.test_ioc)
     assert "[테스트 IOC]" in f.title and n.counts["침해 지표 일치"] == 0 and n.verdict.level != "red"
 
 
@@ -141,7 +142,7 @@ def test_tc_sec_21_disk_full(fakes, monkeypatch):
     code, case = scan(fakes)
     s = json.loads((case / "summary.json").read_text())
     assert code == 2 and s["overall"] == "failed"
-    assert any("ENOSPC" in json.dumps(v) or "disk" in json.dumps(v) for v in s["stages"].values())
+    assert s["stages"]["storage"] == {"status": "failed", "reason": "ENOSPC: disk full or permission error"}
 
 
 def test_no_external_network_from_engine_calls(monkeypatch):

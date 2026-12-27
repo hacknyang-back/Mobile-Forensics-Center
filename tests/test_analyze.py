@@ -9,8 +9,8 @@ from hacknyang.analyze import analyze, redact
 from hacknyang.models import STATUSES
 
 BAD = {"의심 흔적 발견", "침해 지표 일치"}
-OK_STAGES = {k: {"status": "ok"} for k in ("engines", "device", "adb", "androidqf", "integrity", "mvt",
-                                           "integrity_after_mvt")}
+OK_STAGES = {k: {"status": "ok"} for k in ("engines", "device", "adb", "androidqf", "collector_residue", "integrity",
+                                           "mvt", "integrity_after_mvt")}  # 휴대폰 검사가 실제로 남기는 단계 모두
 
 
 def make_case(tmp_path: Path, adb: dict[str, str] | None = None, alerts=None, summary=None, dumps=None) -> Path:
@@ -55,6 +55,11 @@ def make_case(tmp_path: Path, adb: dict[str, str] | None = None, alerts=None, su
     return case
 
 
+def failed(n) -> list[str]:
+    """'검사 실패' 항목 전부. 하나라도 있는지가 아니라 꼭 이것뿐인지를 본다."""
+    return sorted(f.id for f in n.findings if f.status == "검사 실패")
+
+
 def by_id(n):
     return {f.id: f for f in n.findings}
 
@@ -90,17 +95,18 @@ def test_sensitive_permission_is_check_needed_not_malicious(tmp_path):
     assert f.status == "확인 필요" and "문자 읽기" in f.detail and "INTERNET" not in f.evidence[0].value
 
 
-@pytest.mark.parametrize("name", ["adb_enabled.txt", "accessibility_services.txt",
-                                  "prop_ro.build.version.security_patch.txt"])
-def test_empty_output_is_failure_not_normal(tmp_path, name):
-    n = analyze(make_case(tmp_path, adb={name: ""}))
-    assert any(x.status == "검사 실패" for x in n.findings)
+@pytest.mark.parametrize("name,ids", [("adb_enabled.txt", ["SET-DEV-OPTIONS", "SET-USB-DEBUG"]),  # USB를 모르면 개발자 옵션도 추론할 수 없다
+                                      ("accessibility_services.txt", ["FAIL-접근성 서비스"]),
+                                      ("notification_listeners.txt", ["FAIL-알림 접근"]), ("device_policy.txt", ["FAIL-기기 관리자"]),
+                                      ("prop_ro.build.version.security_patch.txt", ["SYS-PATCH"])])
+def test_empty_output_is_failure_not_normal(tmp_path, name, ids):
+    n = analyze(make_case(tmp_path, adb={name: "", **({"development_settings_enabled.txt": "null\n"} if name == "adb_enabled.txt" else {})}))
+    assert [x for x in failed(n) if x != "STAGE-adb"] == ids and n.verdict.level != "green"
 
 
 def test_missing_files_are_failures(tmp_path):
-    n = analyze(make_case(tmp_path, adb={"packages_third_party.txt": None, "adb_enabled.txt": None}))
-    titles = [x.title for x in n.findings if x.status == "검사 실패"]
-    assert any("앱 목록" in t for t in titles) and any("USB 디버깅" in t for t in titles)
+    n = analyze(make_case(tmp_path, adb={"packages_third_party.txt": None, "adb_enabled.txt": None, "development_settings_enabled.txt": None}))
+    assert failed(n) == ["FAIL-앱 목록", "SET-DEV-OPTIONS", "SET-USB-DEBUG"]
 
 
 def test_invalid_package_names_dropped(tmp_path):
@@ -150,11 +156,12 @@ def test_no_alerts_file_means_no_ioc_but_not_guarantee(tmp_path):
     assert f.status == "특이사항 없음" and "보증" in f.detail
 
 
-@pytest.mark.parametrize("bad", ["{broken", '{"a":1}', '[1, "x"]'])
-def test_corrupt_alerts_partial_failure(tmp_path, bad):
+@pytest.mark.parametrize("bad,ids", [("{broken", ["FAIL-MVT"]), ('{"a":1}', ["FAIL-MVT 결과"]), ('[1, "x"]', ["FAIL-MVT 경고 #0", "FAIL-MVT 경고 #1"])])
+def test_corrupt_alerts_partial_failure(tmp_path, bad, ids):
     n = analyze(make_case(tmp_path, alerts=bad))
-    assert any(x.status == "검사 실패" for x in n.findings)
-    assert any(x.id == "SET-USB-DEBUG" for x in n.findings)  # 다른 섹션은 계속 분석
+    assert failed(n) == ids and "IOC-NONE" not in by_id(n)
+    other = {f.id for f in analyze(make_case(tmp_path / "ok")).findings} - {"IOC-NONE"}
+    assert other <= set(by_id(n))  # 다른 섹션은 하나도 빠지지 않고 계속 분석
 
 
 def test_failed_stage_shown_and_no_clean_claim(tmp_path):
@@ -168,7 +175,7 @@ def test_missing_summary_is_failure(tmp_path):
     case = make_case(tmp_path)
     (case / "summary.json").unlink()
     n = analyze(case)
-    assert n.overall == "failed" and any(x.id.startswith("FAIL-") for x in n.findings)
+    assert n.overall == "failed" and failed(n) == ["FAIL-검사 요약"] and n.verdict.level != "green"
 
 
 def test_counts_cover_all_statuses(tmp_path):
