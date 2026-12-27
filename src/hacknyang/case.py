@@ -91,12 +91,17 @@ def find_acquisition(acq_dir: Path) -> Path | None:
     return hits[0] if len(hits) == 1 else None
 
 
+def _one_line(rel: Path) -> str:
+    """목록에 적는 이름. 이름에 줄 바꿈이 있어도(Linux) 한 줄이다."""
+    return "./" + rel.as_posix().replace("\n", "\ufffd")
+
+
 def write_manifest(acq: Path, manifest: Path) -> int:
     """폴더 전체 SHA-256 목록(sha256sum 형식)을 쓰고 파일을 읽기 전용으로."""
     files = sorted(p for p in acq.rglob("*") if p.is_file() and not p.is_symlink())
     lines = []
     for p in files:
-        lines.append(f"{sha256_file(p)}  ./{p.relative_to(acq).as_posix()}\n")
+        lines.append(f"{sha256_file(p)}  {_one_line(p.relative_to(acq))}\n")
         p.chmod(0o400)
     write_private(manifest, "".join(lines).encode())
     manifest.chmod(0o400)
@@ -106,16 +111,16 @@ def write_manifest(acq: Path, manifest: Path) -> int:
 def verify_manifest(acq: Path, manifest: Path) -> list[str]:
     """바뀐 파일, 없어진 파일, 나중에 끼워 넣은 파일의 상대 경로 목록. 빈 목록이면 일치."""
     bad, listed = [], set()
+    now = {_one_line(p.relative_to(acq)): p for p in acq.rglob("*") if p.is_symlink() or p.is_file()}
     for line in manifest.read_text("utf-8").split("\n"):  # 파일 이름에 특이한 줄 나눔 글자가 있어도 한 줄로 읽는다
         if not line:
             continue
         digest, _, rel = line.partition("  ")
-        p = acq / rel
+        p = now.get(rel, acq / rel)
         listed.add(rel)
         if p.is_symlink() or not p.is_file() or sha256_file(p) != digest:
             bad.append(rel)
-    now = {f"./{p.relative_to(acq).as_posix()}" for p in acq.rglob("*") if p.is_symlink() or p.is_file()}
-    return bad + sorted(now - listed)
+    return bad + sorted(now.keys() - listed)
 
 
 # AndroidQF가 늘 남기는 파일 가운데 침해 흔적 대조에 쓰는 것. MVT는 이 파일이 없거나 비어 있어도 말없이 넘긴다(2026.11.30에서 확인)

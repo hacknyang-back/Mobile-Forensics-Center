@@ -25,7 +25,7 @@ _REDACT = [
 
 
 # 글 속의 앱 이름(점으로 이은 세 조각부터). 계정(@)과 경로 조각은 아니다. "eyJ"로 시작하는 것은 토큰이다
-_APP_IN_TEXT = re.compile(r"(?<![\w.@+-])(?!eyJ)[a-z][A-Za-z0-9_]{0,40}(?:\.[A-Za-z][A-Za-z0-9_]*+){2,}+(?![\w@+-])")
+_APP_IN_TEXT = re.compile(r"(?<![\w.@+-])(?!eyJ)[a-z][A-Za-z0-9_]{0,40}(?:\.[A-Za-z][A-Za-z0-9_]*+){2,}+(?![\w@+-]|\.[\w.+-]*+@)")
 # 앱 이름 하나(와 설치 주체)뿐인 값. 무작위로 지은 이름이 키나 전화번호처럼 보여도 가리면 어느 앱인지 알 수 없게 된다
 _APP_ONLY = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+(?: installer=[A-Za-z][A-Za-z0-9_.]*)?")
 _ODD = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ud800-\udfff]")
@@ -44,7 +44,7 @@ def redact(s: str) -> str:
         return s
     if len(s) > MAX_REDACT:  # 아주 긴 글은 앞만 본다(정규식 시간). 잘린 자리의 반쪽 낱말은 가려지지 않을 수 있어 버린다
         s = s[:MAX_REDACT]
-        s = s[:-len(m[0])] if (m := re.search(r"[^\s]+$", s)) else s
+        s = s[:-len(m[0])] if (m := re.search(r"(?<!\S)\S+$", s)) else s
     s = _REDACT[0][0].sub(_REDACT[0][1], s)
     out, at = [], 0
     for m in _APP_IN_TEXT.finditer(s):

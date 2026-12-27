@@ -302,8 +302,8 @@ def run_device_stages(r: Run, paths: dict[str, Path], opts: argparse.Namespace) 
     after = stage_adb(r, adb, suffix="_after_androidqf")
     def listed(name: str) -> list[str]:
         p = casemod.safe_join(r.case, "adb", f"{name}.txt")
-        return [ln.split()[-1] for ln in p.read_text("utf-8", "replace").splitlines()[1:]
-                if ln.split() and ln.split()[-1] not in (".", "..")]
+        return [ln.split()[-1] for ln in p.read_text("utf-8", "replace").splitlines()
+                if ln.split() and not re.fullmatch(r"total \d+", ln.strip()) and ln.split()[-1] not in (".", "..")]  # 옛 안드로이드는 total 줄이 없다
     if after["status"] != "ok":
         r.stage("collector_residue", after["status"], entries=None)
         r.say("[AndroidQF] 수집 프로그램이 지워졌는지 확인 실패")

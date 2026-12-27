@@ -96,12 +96,12 @@ def _unlock(func, path, _exc):
 
 
 def _alerts(case, n, plan, phone, seed, lost, unlike) -> None:
-    """MVT가 말한 경고가 결과의 근거에 하나도 빠짐없이 있는지, 정답지의 가짜 MVT가 진짜와 같은 말을 하는지."""
+    """MVT가 말한 경고가 결과의 근거에 하나도 빠짐없이 있는지(조회가 실패한 항목에 근거로만 붙은 것은 사라진 것으로 센다), 정답지의 가짜 MVT가 진짜와 같은 말을 하는지."""
     f = case / "mvt" / "alerts.json"
     if n["stages"].get("mvt") not in ("ok", "warning"):
         return
     alerts = json.loads(f.read_text("utf-8")) if f.is_file() else []
-    used = {e["locator"] for x in n["findings"] if x["status"] != "검사 실패" for e in x["evidence"] if e["path"] == "mvt/alerts.json"}
+    used = {e["locator"] for x in n["findings"] if x["status"] != "검사 실패" or x["id"].startswith("MVT-") for e in x["evidence"] if e["path"] == "mvt/alerts.json"}
     lost += [(seed, a["module"], a["level"], a["message"][:120]) for i, a in enumerate(alerts) if f"[{i}]" not in used]
     same = lambda rows: Counter((a["level"], a["module"], a["message"], bool(a["matched_indicator"])) for a in rows)  # noqa: E731
     ours, real = same(phone.mvt_result(plan)[0]), same(alerts)

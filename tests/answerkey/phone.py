@@ -141,6 +141,13 @@ def make_plan(seed: int, big: bool = False) -> dict:
     r.shuffle(p["apps"])
     if yes(0.6):
         p["troubles"] = _troubles(r, p)
+    # 검토에서 정답지에 없다고 알려 준 둘. 다른 주사위를 써서 앞에서 정한 휴대폰은 바뀌지 않는다
+    r2 = random.Random(f"{seed} 다른 공간")
+    p["hangul"] = r2.random() < 0.2
+    if not calm and r2.random() < 0.15:  # 업무 프로필이나 보안 폴더에만 있는 앱: 두 앱 목록 어디에도 없다
+        p["elsewhere"] = "com.example.elsewhere"
+        for key in r2.sample(["acc", "notif", "admin"], r2.randint(1, 2)):
+            p[key].append(p["elsewhere"])
     return p
 
 
@@ -194,6 +201,11 @@ def lost(p: dict) -> set[str]:
     return gone
 
 
+def service(p: dict, app: str) -> str:
+    """앱의 서비스 이름. 클래스 이름은 한글로도 지을 수 있다."""
+    return f"{app}.{'서비스' if p.get('hangul') else 'Service'}"
+
+
 def make_key(p: dict) -> dict:
     """사람이 적는 정답: 무엇을 말해야 하고, 무엇을 못 봤다고 해야 하고, 무엇에는 겁주지 않아야 하나."""
     gone = lost(p)
@@ -241,7 +253,7 @@ def make_key(p: dict) -> dict:
         """사용자가 깐 앱인가. 어느 목록으로도 알 수 없으면 None."""
         if n in in_list:
             return True
-        if system_ok:
+        if system_ok:  # 어느 목록에도 없는 앱은 다른 공간(업무 프로필 등)의 앱이다. 처음부터 있던 앱이라고 하면 안 된다
             return n not in SYSTEM_APPS
         return False if list_ok and "packages_third_party" not in half else None
     for key, item, query, sys_item in (("acc", "accessibility", "accessibility_services", "system_accessibility"),
@@ -249,6 +261,8 @@ def make_key(p: dict) -> dict:
                                        ("admin", "admin", "device_policy", "system_admin")):
         for n in p[key]:
             seen = query not in gone or (key == "acc" and mvt_sees("dumpsys_accessibility", "bugreport.zip"))
+            if user_app(n) is False and n == p.get("elsewhere"):
+                continue  # 처음부터 있던 앱 목록까지 못 읽어 가릴 수 없다. 그 목록을 못 읽었다고 말하는 것이 답이다
             if user_app(n) is False:
                 fine(sys_item, n)
             else:  # 사용자 앱이거나, 누가 깐 것인지 모른다 → 확인해 보라고 한다
@@ -381,7 +395,7 @@ def adb_answer(p: dict, name: str) -> tuple[int, bytes]:
     if t["how"] == "text":
         return 0, _enc(p, ERROR_TEXT[KIND[name]].format(name=name))
     half = t["how"] == "half"
-    comp = lambda ns: ":".join(f"{n}/{n}.Service" if i % 2 else f"{n}/.Service" for i, n in enumerate(ns))  # noqa: E731
+    comp = lambda ns: ":".join(f"{n}/{service(p, n)}" if i % 2 else f"{n}/{service(p, '')}" for i, n in enumerate(ns))  # noqa: E731
     patch = (today() - timedelta(days=p["patch_age"])).isoformat()
     if name == "packages_third_party":
         tail = "  uid:10{:03d}" if p["sdk"] in (30, 33) else ""
@@ -451,7 +465,7 @@ signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000000
 def _bugreport(p: dict) -> bytes:
     keys = "\n".join(f"    {_key(u)[0]} {u}" if i else f"user_keys={_key(u)[0]} {u}" for i, u in enumerate([OWN_KEY, *p["other_keys"]]))
     acc_all = [*p["acc"], *p["acc_off"]]
-    comps = lambda ns: "".join(f"\n        {i} : {n}/{n}.Service" for i, n in enumerate(ns))  # noqa: E731
+    comps = lambda ns: "".join(f"\n        {i} : {n}/{service(p, n)}" for i, n in enumerate(ns))  # noqa: E731
     stamp = f"{today() - timedelta(days=2)} 10:20:30.000"
     ops = "  Uid 0:\n    state=pers\n"
     for uid, n, op in [("2000", "com.android.shell", "RECORD_AUDIO")] * p["shell_used"] + [("u0a77", n, "REQUEST_INSTALL_PACKAGES") for n in p["install_ops"]]:
@@ -612,9 +626,9 @@ def mvt_result(p: dict) -> tuple[list[dict], list[str]]:
             say("MEDIUM", "dumpsys_get_prop", old)
         for n in p["acc"]:
             if not known(n, "dumpsys_accessibility"):
-                say("MEDIUM", "dumpsys_accessibility", f'Found accessibility service: "{n}/{n}.Service" (enabled)')
+                say("MEDIUM", "dumpsys_accessibility", f'Found accessibility service: "{n}/{service(p, n)}" (enabled)')
         for n in p["acc_off"]:
-            say("LOW", "dumpsys_accessibility", f'Found accessibility service: "{n}/{n}.Service" (installed, not enabled)')
+            say("LOW", "dumpsys_accessibility", f'Found accessibility service: "{n}/{service(p, n)}" (installed, not enabled)')
         stamp = f"{today() - timedelta(days=2)} 10:20:30.000000"
         if p["shell_used"]:
             say("MEDIUM", "dumpsys_appops", f"Risky package 'com.android.shell' had 'RECORD_AUDIO' permission set to 'access' at {stamp}")

@@ -145,6 +145,9 @@ def test_r3_unseen_is_never_removed_or_added(tmp_path, capsys):
         a = phone.make_plan(seed)
         b = json.loads(json.dumps(a))
         b["apps"] = [x for x in b["apps"] if r.random() < 0.8] + [{"name": "com.example.newcomer", "installer": "null", "perms": [], "light": []}]
+        left = {x["name"] for x in b["apps"]}
+        for k in (*keys.values(), "install_ops"):  # 지운 앱은 권한 목록에도 없다
+            b[k] = [n for n in b[k] if n in left or n not in {x["name"] for x in a["apps"]}]
         b["acc"] = [*b["acc"], "com.example.newcomer"] if r.random() < 0.5 else b["acc"]
         b["troubles"] = phone._troubles(r, b) if r.random() < 0.6 else []
         a["troubles"] = phone._troubles(r, a) if r.random() < 0.4 else []
@@ -156,7 +159,8 @@ def test_r3_unseen_is_never_removed_or_added(tmp_path, capsys):
                 assert got[k]["raw"] == got[k]["hacknyang"] == {"error": "확인하지 못함"}, (seed, k)
                 continue
             user = [{x["name"] for x in p["apps"]} for p in (a, b)]
-            has = user if k == "third" else [set(p[keys[k]]) & u for p, u in zip((a, b), user, strict=True)]
+            both = not any("packages_system" in x for x in lost)  # 시스템 앱 목록까지 있어야 다른 공간의 앱을 가려낸다
+            has = user if k == "third" else [set(p[keys[k]]) & (u | ({p.get("elsewhere")} if both else set())) for p, u in zip((a, b), user, strict=True)]
             want = {"added": sorted(has[1] - has[0]), "removed": sorted(has[0] - has[1])}
             assert got[k] == {"raw": want, "hacknyang": want, "agree": True}, (seed, k)
         blind = phone.lost(b) & {"mvt"} or any(t["kind"] in ("aqf", "ioc") and t["how"] in ("dead", "none") for t in b["troubles"])
@@ -297,7 +301,7 @@ def test_r7_text_from_the_phone_stays_text(tmp_path, capsys):
 
 HUGE = {"one long word": "a" * 3_000_000, "dots": "a." * 1_500_000, "blank lines": "\n" * 3_000_000, "spaces": " " * 3_000_000, "digits": "1" * 3_000_000,
         "numbers": "1 " * 1_500_000, "colons": "ab:" * 1_000_000, "ats": "a@" * 1_500_000, "slashes": "a/" * 1_500_000, "packages": "package:" * 370_000,
-        "granted": "grantedPermissions:\n" * 150_000, "names": "    a.b\n" * 370_000, "quotes": "\"'" * 1_500_000, "serial": "serial=" * 420_000}
+        "granted": "grantedPermissions:\n" * 150_000, "names": "    a.b\n" * 370_000, "quotes": "\"'" * 1_500_000, "serial": "serial=" * 420_000, "long word first": ("a" * 3990 + " b\n") * 750, "almost accounts": "aa.bb.cc.9" * 300_000}
 
 
 @pytest.mark.parametrize("kind", HUGE)

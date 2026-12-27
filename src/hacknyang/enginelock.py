@@ -313,7 +313,7 @@ def regression(golden: Path, root: Path, positive: str) -> tuple[bool, list[str]
     checks: list[str] = []
     new_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)  # 케이스 ID는 UTC(case.new_case와 동일)
     case = casemod.resolve_case(root, new_id)
-    shutil.copytree(golden, case, symlinks=True, ignore=shutil.ignore_patterns("mvt", "report"))
+    shutil.copytree(golden, case, symlinks=True, ignore=shutil.ignore_patterns("mvt", "report", "mvt.sha256"))
     (case / "mvt").mkdir(mode=0o700)
     (case / "report").mkdir(mode=0o700)
     s = json.loads((case / "summary.json").read_text("utf-8"))

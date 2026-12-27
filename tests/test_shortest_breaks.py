@@ -98,3 +98,76 @@ def test_old_patch_told_only_by_mvt_is_not_buried(tmp_path, patch):
                                                                                                     {"level": "MEDIUM", "module": "getprop", "message": say}]))
     told = [f for f in n.findings if any(e.path == "mvt/alerts.json" for e in f.evidence)]
     assert [(f.title, f.status, len(f.evidence)) for f in told] == [("보안 패치가 6개월 넘게 지남", "보안 설정 개선 권장", 2)]
+
+
+# ---------------------------------------------------------------- 고친 곳을 보는 새 검토에서 나온 것
+
+def own(tmp_path, reply: str, alerts=None, **adb):
+    return analyze(make_case(tmp_path, summary=summary(), alerts=alerts, adb={**QUIET, "accessibility_services.txt": reply, **adb}))
+
+
+def test_app_in_neither_list_is_not_called_built_in(tmp_path):
+    """업무 프로필의 앱은 두 앱 목록에 없다. 처음부터 있던 앱이라고 하면서 초록을 냈다."""
+    on = [{"level": "MEDIUM", "module": "dumpsys_accessibility", "message": 'Found accessibility service: "com.evil.spy/com.evil.spy.Svc" (enabled)'}]
+    n = own(tmp_path, "com.evil.spy/.Svc\n", on, **{"notification_listeners.txt": "com.evil.spy/.N\n",
+                                                   "device_policy.txt": "  Enabled Device Admins (User 10):\n    com.evil.spy/.Admin:\n      uid=1\n    com.android.x/y z\n"})
+    f = by_id(n)
+    want = {f"PERM-{k}-com.evil.spy" for k in ("accessibility_services", "notification_listeners", "admin")}
+    assert {i for i in f if i.startswith("PERM-")} == want and all("어느" not in f[i].detail and "다른 공간" in f[i].detail for i in want)
+    assert n.verdict.level == "orange" and not any("처음부터 들어 있던 접근성" in x.title for x in n.findings)
+
+
+@pytest.mark.parametrize("reply", ["com.example.mdm/가.나\n", "com.example.mdm\n", "null:com.example.mdm/.S-1\n"])
+def test_service_name_in_any_letters_does_not_hide_the_app(tmp_path, reply):
+    on = [{"level": "MEDIUM", "module": "aqf_settings", "message": 'Found suspicious "secure" setting "accessibility_enabled = 1" (enabled accessibility services)'}]
+    n = own(tmp_path, reply, on)
+    assert "PERM-accessibility_services-com.example.mdm" in by_id(n) and "처음부터 들어 있던 접근성 기능뿐" not in n.model_dump_json()
+
+
+def test_unreadable_service_name_is_said(tmp_path):
+    n = own(tmp_path, "com.google.android.marvin.talkback/.T:???/.S\n")
+    assert [f.id for f in n.findings if f.status == "검사 실패"] == ["FAIL-접근성 서비스"] and n.verdict.level == "orange"
+
+
+@pytest.mark.parametrize("account", ["kim.min.ji.90@DESKTOP", "kim.min.ji.90@gmail.com", "kim.min.ji@a.b", "a.b.c-d.e@x"])
+def test_no_part_of_an_account_is_shown(account):
+    assert models.redact(f"host key ({account}) of com.example.my.app") == "host key (<account>) of com.example.my.app"
+
+
+def test_one_long_word_in_each_message_is_quick():
+    t = time.monotonic()
+    for _ in range(200):
+        models.redact("a" * 3990 + " b and more text here")
+    assert time.monotonic() - t < 2
+
+
+@pytest.mark.parametrize("message,title", [("Root detected /system partition is mounted as read-write (rw)", "시스템 영역(/system)이 고쳐 쓸 수 있게 열려 있음"),
+                                           ("Suspicious mount options found for /system: rw", "시스템 영역(/system)이 고쳐 쓸 수 있게 열려 있음"),
+                                           ("Suspicious mount options found for /system/etc: noatime", "MVT 경고: mounts")])
+def test_only_a_writable_mount_is_called_writable(tmp_path, message, title):
+    n = analyze(make_case(tmp_path, alerts=[{"level": "MEDIUM", "module": "mounts", "message": message}]))
+    assert [f.title for f in n.findings if f.id.startswith("MVT-")] == [title]
+
+
+def test_missing_record_of_permissions_is_said(tmp_path):
+    n = analyze(make_case(tmp_path, summary=summary(adb={"status": "ok", "third_party_packages": 2}), adb=QUIET))
+    assert [f.id for f in n.findings if f.status == "검사 실패"] == ["FAIL-권한"]
+
+
+def test_old_green_result_with_a_misread_answer_is_not_green_in_the_list(tmp_path):
+    """v0.2.4가 초록으로 저장한 결과가 목록과 개요에서 그대로 초록이었다."""
+    case = make_case(tmp_path, summary=summary(), adb=QUIET)
+    n = analyze(case)
+    assert n.verdict.level == "green"
+    write(case, n.model_copy(update={"app_version": None}))
+    assert "예전 버전의 결과" in web.list_cases(tmp_path)[0]["label"]
+    (case / "adb" / "notification_listeners.txt").write_text("cmd: Failure calling service settings: Failed transaction\n")
+    row, seen = web.list_cases(tmp_path)[0], web.load_normalized(case)
+    assert row["level"] == "orange" and row["overall"] == "partial" and "알림 접근" in by_id(seen)["FAIL-ADB 답"].detail
+
+
+def test_changed_original_has_something_to_do(tmp_path):
+    case = make_case(tmp_path, summary=summary(), adb=QUIET)
+    (case / "integrity" / "adb.sha256").write_text("0" * 64 + "  ./adb_enabled.txt\n")
+    n = analyze(case)
+    assert n.verdict.level == "orange" and ["INT-CHANGED"] in [a.findings for a in n.verdict.actions]

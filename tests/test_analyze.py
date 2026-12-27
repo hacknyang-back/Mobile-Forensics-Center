@@ -24,7 +24,7 @@ def make_case(tmp_path: Path, adb: dict[str, str] | None = None, alerts=None, su
         "prop_ro.build.version.security_patch.txt": recent + "\n", "prop_ro.build.type.txt": "user\n",
         "packages_third_party.txt": "package:com.example.screenreader  installer=com.android.vending\n"
                                     "package:com.example.mdm  installer=com.android.vending\n",
-        "packages_system.txt": "package:com.google.android.marvin.talkback\n",
+        "packages_system.txt": "package:com.google.android.marvin.talkback\npackage:com.android.systemadmin\n",
         "accessibility_services.txt": "com.google.android.marvin.talkback/.TalkBackService:"
                                       "com.example.screenreader/com.example.screenreader.Svc\n",
         "notification_listeners.txt": "null\n",

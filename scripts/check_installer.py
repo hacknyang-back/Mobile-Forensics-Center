@@ -88,7 +88,7 @@ def upgrade(old: Path, new: Path) -> None:
     """지난 버전을 깔고, 검사를 저장하고, 새 버전을 덮어 깔아 그 검사를 연다."""
     was, now = (re.search(r"Setup-(.+)-x64", p.name).group(1) for p in (old, new))
     step(f"지난 버전 {was} 설치", install(old) == 0 and registered() == [was])
-    step("지난 버전으로 예제 검사 저장", subprocess.run([*PY, "hacknyang.scan", "example"], cwd=APP, timeout=300).returncode == 0 and len(cases()) == 1)
+    step("지난 버전으로 예제 검사 저장", subprocess.run([*PY, "hacknyang.scan", "example"], cwd=APP, timeout=300).returncode == 0 and len(cases()) == 2)  # 예제는 비교해 볼 수 있게 둘이다
     case = DATA / "cases" / cases()[0]
     before = files_of(case)
     step(f"{now}으로 올리기", install(new) == 0 and registered() == [now])

@@ -208,7 +208,7 @@ mvt_rules:
     system_app: 처음부터 들어 있던 접근성 기능
   - id: mounts
     module: [mounts]
-    message: "."
+    message: 'read-write|: ?(?:.*[ ,])?rw(?:[ ,]|$)'  # noatime 같은 다른 경고는 열려 있다는 뜻이 아니다
     title: 시스템 영역(/system)이 고쳐 쓸 수 있게 열려 있음
     detail: 판매된 휴대폰의 시스템 영역은 읽기 전용입니다. 고쳐 쓸 수 있게 열려 있으면 루팅했거나 시스템을 바꾼 흔적일 수 있습니다.
     remediation: 본인이 루팅하지 않았다면 기기를 초기화하기 전에 이 보고서와 케이스를 보존하고 전문 기관에 문의하세요.
@@ -337,6 +337,12 @@ actions:
     steps:
       - "{menu:apps}에서 앱을 고른 뒤 '권한'을 누르세요."
       - 필요 없는 권한은 '허용 안함'으로 바꾸세요.
+  - id: "^INT-CHANGED$"
+    statuses: [검사 실패]
+    text: 수집한 원본이 바뀌었습니다. 이 결과를 믿지 말고 다시 검사하세요.
+    steps:
+      - 검사 기록 폴더를 직접 고치거나 옮긴 적이 있는지 생각해 보세요.
+      - 대시보드에서 다시 검사하세요.
   - id: "^(STAGE-|FAIL-|SYS-PATCH$|SET-)"
     statuses: [검사 실패]
     text: 일부 검사를 끝내지 못했습니다. 연결을 확인하고 다시 검사하세요.

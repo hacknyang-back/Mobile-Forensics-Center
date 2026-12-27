@@ -22,6 +22,8 @@ RULES_PATH = Path(__file__).resolve().parents[2] / "rules" / "analysis.yaml"
 MAX_TEXT = 8 * 1024 * 1024
 # 되돌아가며 찾지 않게 쓴다(소유 수량자). 일부러 길게 만든 글에서도 시간이 길이에 비례한다
 COMPONENT_RE = re.compile(r"(?<![A-Za-z0-9_.])[0-9_.]*+([A-Za-z][A-Za-z0-9_]*+(?:\.[A-Za-z0-9_]++)++)/[A-Za-z0-9_.$]+")
+# 기기 관리자 목록에서 "앱/받는 곳"만 적힌 줄. 어느 앱 목록에도 없는 이름은 이 모양일 때만 믿는다(긴 답에는 비슷하게 생긴 글이 많다)
+ADMIN_RE = re.compile(r"ComponentInfo\{([A-Za-z][\w.]*+)/|^[ \t]++([A-Za-z][\w.]*+)/[^\s/:]++:?[ \t\r]*$", re.M)
 PERM_RE = re.compile(r"^[ \t]+(android\.permission\.[A-Z_]+): granted=true", re.M)
 OLD_PERM_RE = re.compile(r"^[ \t]+grantedPermissions:[ \t\r]*\n((?:[ \t]*+(?:[A-Za-z][\w.]*+)?[ \t\r]*+\n)*+)", re.M)  # Android 5까지의 모양
 GETPROP_RE = re.compile(r"^\[([\w.]+)\]: \[(.*)\]$", re.M)
@@ -38,15 +40,18 @@ class Ctx:
         self.vendor, self.device = "default", Device()
         self.third: dict[str, str] = {}  # 읽은 사용자 앱
         self.third_ok = False            # 사용자 앱 목록을 끝까지 읽었는가
+        self.scanned_apps = False        # 앱마다 권한을 읽었다고 적힌 검사인가
         self.system: set[str] | None = None  # 처음부터 들어 있던 앱. 목록을 읽지 못했으면 None
 
     def user_app(self, pkg: str) -> bool | None:
         """사용자가 깐 앱인가. 어느 목록으로도 알 수 없으면 None(모르는 것을 시스템 앱이라고 하지 않는다)."""
         if pkg in self.third:
             return True
-        if self.third_ok:
+        if self.system is None:
+            return False if self.third_ok else None  # 시스템 앱 목록을 못 읽은 것은 따로 말한다
+        if pkg in self.system:
             return False
-        return None if self.system is None else pkg not in self.system
+        return None if self.third_ok else True  # 두 목록을 다 읽었는데 어느 쪽에도 없으면 다른 공간(업무 프로필 등)의 앱이다
 
     def menu(self, text: str | None) -> str | None:
         """{menu:키} → 제조사별 메뉴 경로(rules.menus)."""
@@ -127,7 +132,10 @@ def recheck_mvt(c: Ctx, summary: dict) -> None:
     """v0.2.4까지는 멈춘 앱의 기록이 하나도 없는 휴대폰을 'MVT 일부 실패'로 적었다. MVT의 기록을 지금 기준으로 다시 읽는다."""
     st = summary["stages"]
     m = st.get("mvt")
-    if m is None or m.get("status") != "warning" or mvt_failed_modules(casemod.safe_join(c.case, "mvt")):
+    noted = m.get("failed") if m is not None and m.get("status") == "warning" else None
+    if not isinstance(noted, list) or not noted or not all("tombstone" in str(x).lower() for x in noted):
+        return
+    if mvt_failed_modules(casemod.safe_join(c.case, "mvt")):
         return
     m.update(status="ok", failed=[])
     if summary.get("overall") == "partial" and all(v.get("status") in ("ok", "skipped") for v in st.values()):
@@ -266,6 +274,8 @@ def app_lists(c: Ctx, summary: dict) -> None:
     t = c.text("adb/packages_system.txt")
     if t is not None and "packages_system" not in (failed_queries(summary) or ()) and not reply_problem("packages_system", t):
         c.system = {ln.strip().removeprefix("package:") for ln in t.splitlines()} - {""}
+    n = (summary.get("stages", {}).get("adb") or {}).get("third_party_packages")
+    c.scanned_apps = isinstance(n, int) and n > 0
 
 
 def failed_queries(summary) -> set[str] | None:
@@ -289,6 +299,16 @@ def _fail_app_list(c: Ctx) -> None:
     c.fail("앱 목록", "adb/packages_third_party.txt", "앱 목록 조회가 실패해 확인하지 못했습니다. 앱이 없다는 뜻이 아닙니다")
 
 
+def claims(fname: str, text: str) -> tuple[set[str], set[str], bool]:
+    """권한을 가졌다고 적힌 앱: (모양이 분명한 것, 비슷하게 생긴 것까지, 읽지 못한 이름이 있는가)."""
+    if fname == "device_policy":
+        return ({a or b for a, b in ADMIN_RE.findall(text) if PACKAGE_RE.fullmatch(a or b)}, {m.group(1) for m in COMPONENT_RE.finditer(text)}, False)
+    names = {x.split("/")[0] for x in re.split(r"[:\s]+", text) if x and x != "null"}  # 앱/서비스:앱/서비스. 서비스 이름은 한글일 수도 있다
+    good = {n for n in names if PACKAGE_RE.fullmatch(n)}
+    return good, good, bool(names - good - {"android"})
+
+
+NOWHERE = " 이 앱은 사용자 앱 목록에도, 처음부터 있던 앱 목록에도 없습니다. 업무 프로필이나 보안 폴더처럼 다른 공간에 깐 앱일 수 있습니다."
 UNSURE = " 앱 목록을 다 읽지 못해 처음부터 들어 있던 앱인지 직접 설치한 앱인지는 확인하지 못했습니다."
 
 
@@ -332,11 +352,15 @@ def apps(c: Ctx, summary: dict) -> None:
         t = c.text(rel)
         if t is None or reply_problem(fname, t) or fname in failed:  # 일부만 온 답이면 읽은 데까지는 아래에서 말한다
             c.fail(what, rel, f"{what} 조회가 실패했거나 답이 없거나 비어 있습니다")
-        for pkg in sorted({m.group(1) for m in COMPONENT_RE.finditer(t or "")}):
+            t = "" if t is None or fname != "device_policy" and reply_problem(fname, t) else t
+        clear, alike, odd = claims(fname, t)
+        if odd and c.get(f"FAIL-{what}") is None:
+            c.fail(what, rel, f"{what}을 쓰는 앱 가운데 이름을 읽지 못한 것이 있습니다")
+        for pkg in sorted(clear | alike):
             mine = c.user_app(pkg)
-            if mine is False:
+            if mine is False or mine is None and pkg not in clear:
                 continue
-            unsure = UNSURE if mine is None else ""
+            unsure = "" if mine else NOWHERE if c.third_ok else UNSURE
             ev = [Evidence(source="adb", path=rel, value=pkg)]
             if key == "admin":
                 c.add(f"PERM-admin-{pkg}", "권한", f"기기 관리자 앱: {pkg}", "확인 필요",
@@ -369,6 +393,8 @@ def permissions(c: Ctx) -> None:
     permission_limit(c)
     idx = c.text("adb/packages/index.tsv")
     if idx is None:
+        if c.third and c.scanned_apps:
+            c.fail("권한", "adb/packages/index.tsv", f"앱 {len(c.third)}개의 권한을 읽은 기록이 없습니다")
         return
     sens = c.rules["sensitive_permissions"]
     for ln in idx.splitlines():
@@ -639,7 +665,7 @@ def _counts(findings: list[Finding]) -> dict[str, int]:
 
 def correct_saved(case: Path, n: Normalized) -> Normalized:
     """예전 버전이 저장한 결과를 보여 줄 때 고친다. 파일은 바꾸지 않는다.
-    v0.2.2까지는 실패한 앱 조회를 '앱 0개'로, v0.2.3까지는 권한을 보지 않은 앱을 말없이 넘겼다."""
+    v0.2.2까지는 실패한 앱 조회를 '앱 0개'로, v0.2.3까지는 권한을 보지 않은 앱을, v0.2.4까지는 답 대신 온 오류 문장을 말없이 넘겼다."""
     saved = {f.id: f for f in n.findings}
     if "APP-LIST" not in saved:
         return n
@@ -648,19 +674,24 @@ def correct_saved(case: Path, n: Normalized) -> Normalized:
         summary = c.json("summary.json")
     except (ValueError, RecursionError, OSError):
         summary = None
+    misread: list[str] = []
     if isinstance(summary, dict) and isinstance(summary.get("stages"), dict) and isinstance(summary["stages"].get("adb"), dict):
+        before = failed_queries(summary) or set()
         recheck_replies(c, summary)
+        misread = sorted((failed_queries(summary) or set()) - before - {"packages_third_party"}) if n.app_version is None else []
     lost = app_list_unknown(summary, saved["APP-LIST"].title != "사용자 설치 앱 0개")
     try:
-        if not lost and ("PERM-LIMIT" in saved or not unread_apps(c)):
+        if not lost and not misread and ("PERM-LIMIT" in saved or not unread_apps(c)):
             return n
     except OSError:  # 원본을 읽지 못하면 고칠 근거가 없다. 한 건 때문에 목록 전체가 막히지 않게 한다
         return n
     c.rules, c.vendor = load_rules(), _vendor(n.device)
     if lost:
         _fail_app_list(c)
-    else:
+    elif "PERM-LIMIT" not in saved:
         permission_limit(c)
+    if misread:
+        c.fail("ADB 답", "summary.json", f"조회 {len(misread)}개의 답이 비었거나 오류 문장이었습니다: {_names(misread)}")
     c.findings += [f for f in n.findings if not (lost and f.id == "APP-LIST")]
     same = {} if lost or n.overall != "completed" else {"overall": "partial", "stages": {**n.stages, "adb": "partial"}}
     return n.model_copy(update={**same, "findings": c.findings, "counts": _counts(c.findings), "verdict": make_verdict(c)})

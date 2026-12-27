@@ -170,7 +170,7 @@ def list_cases(root: Path, limit: int = 200) -> list[dict]:
         if casemod.CASE_ID_RE.fullmatch(p.name) and p.is_dir():
             n = load_normalized(p)
             out.append({"id": p.name, "overall": n.overall if n else "분석 결과 없음", "mode": n.mode if n else "",
-                        "label": n.verdict.label if n and n.verdict else "-", "analyzed": n is not None,
+                        "label": (n.verdict.label + (" (예전 버전의 결과)" if n.app_version is None else "")) if n and n.verdict else "-", "analyzed": n is not None,
                         "level": n.verdict.level if n and n.verdict else None, "time": console.case_time(p.name),
                         "report_saved": casemod.safe_join(p, "report", "report.html").is_file(),
                         "counts": {k: v for k, v in n.counts.items() if v} if n else {}})
