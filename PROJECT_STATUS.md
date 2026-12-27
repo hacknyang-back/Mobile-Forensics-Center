@@ -38,7 +38,7 @@
 | v0.2.2 | 마스코트 트레이스(그림, 이름, 아이콘, 화면 사진). 판정 패널의 옛 얼굴을 없앰([기록](docs/devlog/v0.2.2-trace.md)) | VERIFIED (synthetic: 예제 화면을 Edge로 보고 확인, 자동 시험). 아이콘을 설치한 PC에서 보는 것은 UNVERIFIED |
 | v0.2.3 | 조회가 실패한 검사와의 비교, 검사 결과의 앱 목록을 "확인하지 못함"으로([기록](docs/devlog/v0.2.3-failed-query.md)) | VERIFIED (synthetic). 실제 연결 끊김은 UNVERIFIED |
 | v0.2.4 | 앱이 많을 때, 진행 화면, 최근 판정, 보고서의 수집 방식, 예전 결과를 사실대로 표시([기록](docs/devlog/v0.2.4-honest-screens.md)) | VERIFIED (synthetic: 자동 시험, 예제 화면을 Chromium으로 보고 확인). 실제 휴대폰은 UNVERIFIED |
-| v0.3.0 | 정답지 채점과 고침, 앱 300개 한도 없앰, 규칙 일곱 가지([기록](docs/devlog/v0.3.0-answer-key.md)). @@STATUS@@ | VERIFIED (synthetic: 만든 자료, GitHub의 Ubuntu와 Windows). 실제 휴대폰, 진짜 adb와 AndroidQF는 NOT RUN |
+| v0.3.0 | 정답지 채점과 고침, 앱 300개 한도 없앰, 규칙 일곱 가지([기록](docs/devlog/v0.3.0-answer-key.md)). 가짜 휴대폰 1,515대에서 놓침 938 → 0, 잘못 위험 3,139 → 3, 못 봤는데 괜찮다 737 → 0 | VERIFIED (synthetic: 만든 자료, GitHub의 Ubuntu와 Windows). 실제 휴대폰, 진짜 adb와 AndroidQF는 NOT RUN |
 
 ## 2. 남은 일 (실기기 없이 가능)
 
