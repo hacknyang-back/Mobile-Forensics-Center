@@ -127,7 +127,7 @@ ADB_QUERIES: dict[str, list[str]] = {
 
 # 종료 코드는 0인데 답 대신 오류 문장이 온 경우(Android의 dumpsys·cmd가 실제로 이렇게 한다)
 _REPLY_ERROR = re.compile(
-    r"^(?!\s)(?:Can't find service: |cmd: |Failure calling service|Failed transaction|Error(?: |:)|error: |Security exception: |"
+    r"^(?!\s)(?:Can't find service: |Exception in thread |cmd: |Failure calling service|Failed transaction|Error(?: |:)|error: |Security exception: |"
     r"Exception occurred while |java\.lang\.\w+Exception|android\.os\.\w+Exception|Permission Denial|Permission denied|Unable to find package: |"
     r"\*\*\* SERVICE '[^'\n]{0,80}' DUMP TIMEOUT|/system/bin/sh: |sh: )", re.M)
 _REPLY_SHAPE = {  # 조회가 성공했으면 반드시 있는 모양
@@ -149,7 +149,7 @@ def reply_problem(name: str, text: str) -> str | None:
     shape = _REPLY_SHAPE.get(name)
     if shape and not shape.search(text):
         return "답이 비었거나 알 수 없는 모양입니다"
-    if name == "packages_third_party" and text and not text.endswith("\n"):
+    if name in ("packages_third_party", "packages_system") and text and not text.endswith("\n"):
         return "목록이 중간에 끊겼습니다"
     return None
 

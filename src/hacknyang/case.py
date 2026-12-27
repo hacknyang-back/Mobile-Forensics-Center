@@ -93,7 +93,7 @@ def find_acquisition(acq_dir: Path) -> Path | None:
 
 def _one_line(rel: Path) -> str:
     """목록에 적는 이름. 이름에 줄 바꿈이 있어도(Linux) 한 줄이다."""
-    return "./" + rel.as_posix().replace("\n", "\ufffd")
+    return "./" + rel.as_posix().replace("\n", "\ufffd").replace("\r", "\ufffd")
 
 
 def write_manifest(acq: Path, manifest: Path) -> int:
@@ -112,7 +112,7 @@ def verify_manifest(acq: Path, manifest: Path) -> list[str]:
     """바뀐 파일, 없어진 파일, 나중에 끼워 넣은 파일의 상대 경로 목록. 빈 목록이면 일치."""
     bad, listed = [], set()
     now = {_one_line(p.relative_to(acq)): p for p in acq.rglob("*") if p.is_symlink() or p.is_file()}
-    for line in manifest.read_text("utf-8").split("\n"):  # 파일 이름에 특이한 줄 나눔 글자가 있어도 한 줄로 읽는다
+    for line in manifest.read_bytes().decode("utf-8").split("\n"):  # 파일 이름에 특이한 줄 나눔 글자가 있어도 한 줄로 읽는다
         if not line:
             continue
         digest, _, rel = line.partition("  ")

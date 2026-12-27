@@ -124,6 +124,38 @@ def test_service_name_in_any_letters_does_not_hide_the_app(tmp_path, reply):
     assert "PERM-accessibility_services-com.example.mdm" in by_id(n) and "처음부터 들어 있던 접근성 기능뿐" not in n.model_dump_json()
 
 
+@pytest.mark.parametrize("reply,said", [("WARNING: linker: libdvm.so has text relocations. This is wasting memory\nnull\n", []),
+                                        ('Exception in thread "main" java.lang.NullPointerException\n\tat com.android.x.Y(Z.java:1)\n', ["FAIL-접근성 서비스", "STAGE-adb"]),
+                                        ("something.like.an.app\n", ["FAIL-접근성 서비스"])])
+def test_words_of_an_error_are_not_apps(tmp_path, reply, said):
+    n = own(tmp_path, reply)
+    assert [f.id for f in n.findings if f.id.startswith("PERM-")] == [] and sorted(f.id for f in n.findings if f.status == "검사 실패") == said
+
+
+def test_cut_system_list_does_not_make_built_in_apps_suspicious(tmp_path):
+    n = own(tmp_path, "com.google.android.marvin.talkback/.T\n", **{"packages_system.txt": "package:android\npackage:com.goo"})
+    assert [f.id for f in n.findings if f.id.startswith("PERM-")] == [] and [f.id for f in n.findings if f.status == "검사 실패"] == ["STAGE-adb"]
+
+
+def test_target_of_a_policy_is_not_an_admin(tmp_path):
+    text = "  Enabled Device Admins (User 0):\n    ComponentNamePolicyValue { mValue= ComponentInfo{com.example.kiosk/com.example.kiosk.Home} }\n"
+    assert not [f.id for f in own(tmp_path, "null\n", **{"device_policy.txt": text}).findings if f.id.startswith("PERM-")]
+
+
+@pytest.mark.parametrize("how", ["saved by v0.2.4", "system list lost"])
+def test_app_outside_both_lists_is_unknown_when_one_side_cannot_tell(tmp_path, how):
+    work = {**QUIET, "accessibility_services.txt": "com.work.reader/.S\n"}
+    lost = {"packages_system.txt": "Error: Failed transaction\n", "accessibility_services.txt": "null\n"}
+    a = make_case(tmp_path / "a", summary=summary(), adb=work if how == "saved by v0.2.4" else {**QUIET, **lost})
+    b = make_case(tmp_path / "b", summary=summary(), adb=work)
+    write(b, analyze(b))
+    n = analyze(a)
+    write(a, n.model_copy(update={"app_version": None, "findings": [f for f in n.findings if not f.id.startswith("PERM-")]}) if how == "saved by v0.2.4" else n)
+    r = compare(a, b)
+    assert r["accessibility"]["raw"] == r["accessibility"]["hacknyang"] == {"error": "확인하지 못함"} and r["unknown"] == ["accessibility"]
+    assert r["third"]["raw"] == {"added": [], "removed": []}
+
+
 def test_unreadable_service_name_is_said(tmp_path):
     n = own(tmp_path, "com.google.android.marvin.talkback/.T:???/.S\n")
     assert [f.id for f in n.findings if f.status == "검사 실패"] == ["FAIL-접근성 서비스"] and n.verdict.level == "orange"
@@ -149,6 +181,12 @@ def test_only_a_writable_mount_is_called_writable(tmp_path, message, title):
     assert [f.title for f in n.findings if f.id.startswith("MVT-")] == [title]
 
 
+def test_crafted_mount_message_is_quick(tmp_path):
+    t = time.monotonic()
+    analyze(make_case(tmp_path, alerts=[{"level": "MEDIUM", "module": "mounts", "message": ": " * 100_000}]))
+    assert time.monotonic() - t < 3
+
+
 def test_missing_record_of_permissions_is_said(tmp_path):
     n = analyze(make_case(tmp_path, summary=summary(adb={"status": "ok", "third_party_packages": 2}), adb=QUIET))
     assert [f.id for f in n.findings if f.status == "검사 실패"] == ["FAIL-권한"]
@@ -170,4 +208,13 @@ def test_changed_original_has_something_to_do(tmp_path):
     case = make_case(tmp_path, summary=summary(), adb=QUIET)
     (case / "integrity" / "adb.sha256").write_text("0" * 64 + "  ./adb_enabled.txt\n")
     n = analyze(case)
-    assert n.verdict.level == "orange" and ["INT-CHANGED"] in [a.findings for a in n.verdict.actions]
+    assert n.verdict.level == "orange" and n.verdict.actions[0].findings == ["INT-CHANGED"]  # 다른 할 일이 많아도 밀려나지 않는다
+
+
+def test_app_is_said_even_when_both_app_lists_are_lost(tmp_path):
+    """안전장치를 빼 보는 시험에서 찾았다: 두 앱 목록을 모두 못 읽은 휴대폰이 짧은 판에 없었다."""
+    lost = "Error: Failed transaction\n"
+    n = own(tmp_path, "com.evil.spy/.Svc\n", **{"packages_third_party.txt": lost, "packages_system.txt": lost})
+    f = by_id(n)
+    assert "확인하지 못했습니다" in f["PERM-accessibility_services-com.evil.spy"].detail
+    assert {"FAIL-앱 목록", "STAGE-adb"} == {f.id for f in n.findings if f.status == "검사 실패"}

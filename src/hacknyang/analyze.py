@@ -23,7 +23,7 @@ MAX_TEXT = 8 * 1024 * 1024
 # 되돌아가며 찾지 않게 쓴다(소유 수량자). 일부러 길게 만든 글에서도 시간이 길이에 비례한다
 COMPONENT_RE = re.compile(r"(?<![A-Za-z0-9_.])[0-9_.]*+([A-Za-z][A-Za-z0-9_]*+(?:\.[A-Za-z0-9_]++)++)/[A-Za-z0-9_.$]+")
 # 기기 관리자 목록에서 "앱/받는 곳"만 적힌 줄. 어느 앱 목록에도 없는 이름은 이 모양일 때만 믿는다(긴 답에는 비슷하게 생긴 글이 많다)
-ADMIN_RE = re.compile(r"ComponentInfo\{([A-Za-z][\w.]*+)/|^[ \t]++([A-Za-z][\w.]*+)/[^\s/:]++:?[ \t\r]*$", re.M)
+ADMIN_RE = re.compile(r"(?<!mValue= )(?<!mValue=)ComponentInfo\{([A-Za-z][\w.]*+)/|^[ \t]++([A-Za-z][\w.]*+)/[^\s/:]++:?[ \t\r]*$", re.M)
 PERM_RE = re.compile(r"^[ \t]+(android\.permission\.[A-Z_]+): granted=true", re.M)
 OLD_PERM_RE = re.compile(r"^[ \t]+grantedPermissions:[ \t\r]*\n((?:[ \t]*+(?:[A-Za-z][\w.]*+)?[ \t\r]*+\n)*+)", re.M)  # Android 5까지의 모양
 GETPROP_RE = re.compile(r"^\[([\w.]+)\]: \[(.*)\]$", re.M)
@@ -273,7 +273,7 @@ def app_lists(c: Ctx, summary: dict) -> None:
     c.third_ok = raw is not None and not app_list_unknown(summary, c.third)
     t = c.text("adb/packages_system.txt")
     if t is not None and "packages_system" not in (failed_queries(summary) or ()) and not reply_problem("packages_system", t):
-        c.system = {ln.strip().removeprefix("package:") for ln in t.splitlines()} - {""}
+        c.system = set(re.findall(r"^package:(\S+)", t, re.M))
     n = (summary.get("stages", {}).get("adb") or {}).get("third_party_packages")
     c.scanned_apps = isinstance(n, int) and n > 0
 
@@ -299,16 +299,18 @@ def _fail_app_list(c: Ctx) -> None:
     c.fail("앱 목록", "adb/packages_third_party.txt", "앱 목록 조회가 실패해 확인하지 못했습니다. 앱이 없다는 뜻이 아닙니다")
 
 
-def claims(fname: str, text: str) -> tuple[set[str], set[str], bool]:
-    """권한을 가졌다고 적힌 앱: (모양이 분명한 것, 비슷하게 생긴 것까지, 읽지 못한 이름이 있는가)."""
+def claims(fname: str, text: str) -> tuple[set[str], set[str], set[str]]:
+    """권한을 가졌다고 적힌 앱: (모양이 분명한 것, 비슷하게 생긴 것까지, 앱인지 알 수 없는 글)."""
     if fname == "device_policy":
-        return ({a or b for a, b in ADMIN_RE.findall(text) if PACKAGE_RE.fullmatch(a or b)}, {m.group(1) for m in COMPONENT_RE.finditer(text)}, False)
-    names = {x.split("/")[0] for x in re.split(r"[:\s]+", text) if x and x != "null"}  # 앱/서비스:앱/서비스. 서비스 이름은 한글일 수도 있다
-    good = {n for n in names if PACKAGE_RE.fullmatch(n)}
-    return good, good, bool(names - good - {"android"})
+        return ({a or b for a, b in ADMIN_RE.findall(text) if PACKAGE_RE.fullmatch(a or b)}, {m.group(1) for m in COMPONENT_RE.finditer(text)}, set())
+    text = re.sub(r"^WARNING: linker: .*$", "", text, flags=re.M)  # 옛 안드로이드가 답에 섞어 보내는 줄
+    parts = [x for x in re.split(r"[:\s]+", text) if x and x != "null"]  # 앱/서비스:앱/서비스. 서비스 이름은 한글일 수도 있다
+    clear = {n for x in parts if "/" in x and PACKAGE_RE.fullmatch(n := x.split("/")[0])}
+    bare = {x for x in parts if "/" not in x}
+    return clear, clear | {x for x in bare if PACKAGE_RE.fullmatch(x)}, bare | {n for x in parts if "/" in x and (n := x.split("/")[0]) not in clear | {"android"}}
 
 
-NOWHERE = " 이 앱은 사용자 앱 목록에도, 처음부터 있던 앱 목록에도 없습니다. 업무 프로필이나 보안 폴더처럼 다른 공간에 깐 앱일 수 있습니다."
+NOWHERE = " 이 앱은 사용자 앱 목록에도, 처음부터 있던 앱 목록에도 없습니다. 업무 프로필이나 보안 폴더처럼 다른 공간에 깐 앱이거나, 지운 앱의 기록이 남은 것일 수 있습니다."
 UNSURE = " 앱 목록을 다 읽지 못해 처음부터 들어 있던 앱인지 직접 설치한 앱인지는 확인하지 못했습니다."
 
 
@@ -354,7 +356,7 @@ def apps(c: Ctx, summary: dict) -> None:
             c.fail(what, rel, f"{what} 조회가 실패했거나 답이 없거나 비어 있습니다")
             t = "" if t is None or fname != "device_policy" and reply_problem(fname, t) else t
         clear, alike, odd = claims(fname, t)
-        if odd and c.get(f"FAIL-{what}") is None:
+        if odd - set(c.third) and c.get(f"FAIL-{what}") is None:
             c.fail(what, rel, f"{what}을 쓰는 앱 가운데 이름을 읽지 못한 것이 있습니다")
         for pkg in sorted(clear | alike):
             mine = c.user_app(pkg)

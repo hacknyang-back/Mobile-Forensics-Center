@@ -19,12 +19,12 @@ A, S, E, C, M = (f"src/hacknyang/{n}.py" for n in ("analyze", "scan", "engines",
 # (무엇을 빼나, 파일, 원래 글, 바꿀 글, 알아채야 할 시험)
 GUARDS = [
     ("오류 문장을 답으로 읽지 않기", E, "    if _REPLY_ERROR.search(text):", "    if False:", [KEY]),
-    ("끊긴 앱 목록 알아보기", E, '    if name == "packages_third_party" and text and not text.endswith("\\n"):', "    if False:", [KEY]),
+    ("끊긴 앱 목록 알아보기", E, '    if name in ("packages_third_party", "packages_system") and text and not text.endswith("\\n"):', "    if False:", [KEY]),
     ("없거나 빈 수집 파일 알리기", C, "    return {n: why for n in ACQUIRED if (why := _file_problem(acq / n))}", "    return {}", [KEY]),
     ("낡은 지표 알리기", A, '    elif ioc.get("stale") is True:', "    elif False:", [SHORT]),
     ("실패한 항목에 경고를 묻지 않기", A, '    if target is not None and target.status in ("검사 실패", "특이사항 없음"):', "    if False:", [SHORT]),
     ("에뮬레이터일 때만 봐주기", A, "              context_only=emulator)", "              context_only=True)", [KEY]),
-    ("시스템 앱인지 모르면 모른다고 하기", A, "            return False if self.third_ok else None  # 시스템", "            return False  # 시스템", [KEY]),
+    ("시스템 앱인지 모르면 모른다고 하기", A, "            return False if self.third_ok else None  # 시스템", "            return False  # 시스템", [SHORT]),
     ("어느 목록에도 없는 앱 말하기", A, "        return None if self.third_ok else True", "        return False if self.third_ok else True", [SHORT]),
     ("읽지 못한 서비스 이름 말하기", A, '        if odd and c.get(f"FAIL-{what}") is None:', "        if False:", [SHORT]),
     ("예전 결과의 잘못 읽은 답 말하기", A, "    if misread:", "    if False:", [SHORT]),
@@ -44,7 +44,7 @@ GUARDS = [
     ("시리얼 가리기", S, "            return engines.mask(s, self.secrets)", "            return s", [BREAK]),
     ("계정과 키 가리기", M, "        s = rx.sub(rep, s)\n    return s", "        pass\n    return s", [BREAK]),
     ("안 보이는 글자 바꾸기", M, '    return _ODD.sub("\\ufffd", s)', "    return s", [BREAK]),
-    ("되돌아가지 않는 정규식", M, 'r"(?<![\\w.+-])[\\w.+-]++@[\\w.-]+"', 'r"[\\w.+-]+@[\\w.-]+"', [BREAK]),
+    ("볼 길이에 한도 두기", M, "MAX_REDACT = 4000", "MAX_REDACT = 10**9", [BREAK]),
     ("비교할 때 못 본 것 가리기", "src/hacknyang/compare.py", "    if failed is None:\n        return set(QUERIES)", "    return set()", [BREAK]),
 ]
 

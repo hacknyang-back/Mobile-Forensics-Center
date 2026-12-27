@@ -63,7 +63,7 @@ def hn(case: Path) -> dict | None:
     lst = fs.get("APP-LIST")
     third = {e["value"].split(" ")[0] for e in lst["evidence"]
              if PACKAGE_RE.fullmatch(e["value"].split(" ")[0])} if lst else None
-    out: dict = {"third": third}
+    out: dict = {"third": third, "old": n.get("app_version") is None}
     for f, k in PERMS.items():
         pre = "PERM-admin-" if k == "admin" else f"PERM-{f}-"
         out[k] = {i[len(pre):] for i in fs if i.startswith(pre)}
@@ -88,11 +88,10 @@ def compare(before: Path, after: Path) -> dict:
     if ha is None or hb is None:
         return {"error": "분석 결과가 없는 케이스가 있습니다", "all_agree": False}
     ua, ub = unknown(before), unknown(after)
-    if not (ra["system"] and rb["system"]) and ra["third"] is not None and rb["third"] is not None:
-        # 한쪽이라도 시스템 앱 목록을 모르면, 두 목록 밖의 앱은 한쪽에서만 보인다. '새로 생김'이라고 하지 않게 뺀다
+    if (not (ra["system"] and rb["system"]) or ha["old"] or hb["old"]) and ra["third"] is not None and rb["third"] is not None:
+        # 한쪽이라도 시스템 앱 목록을 모르거나 예전 버전의 결과면, 두 목록 밖의 앱은 한쪽에서만 보인다. '새로 생김'이 아니라 모름이다
         listed = ra["third"] | rb["third"]
-        for side in (ra, rb, ha, hb):
-            side.update({k: side[k] & listed for k in PERMS.values() if side[k] is not None})
+        ua |= {k for k in PERMS.values() for side in (ra, rb, ha, hb) if side[k] and side[k] - listed}
 
     def count(found: dict, lost: set) -> int | None:
         return None if "third" in lost else len(found["third"] or ())
