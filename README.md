@@ -31,7 +31,7 @@
 
 합성 자료 1,515개를 대조했습니다. 실제 휴대폰의 탐지율과 처리 속도는 미검증입니다.
 
-[설치·사용](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/README.md) · [검증](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/docs/security/verification.md) · [개발 기록](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/CHANGELOG.md) · [계획·남은 검증](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/ROADMAP.md)
+[설치·사용](#빠른-시작) · [검증](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/docs/security/verification.md) · [개발 기록](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/CHANGELOG.md) · [계획·남은 검증](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/ROADMAP.md)
 
 </details>
 
@@ -209,7 +209,7 @@ flowchart TD
 #### 1. 설치
 
 ```bash
-git clone --branch v0.2.1 https://github.com/hacknyang-back/Mobile-Forensics-Center.git
+git clone --branch v0.3.0 https://github.com/hacknyang-back/Mobile-Forensics-Center.git
 cd Mobile-Forensics-Center
 uv sync
 ```

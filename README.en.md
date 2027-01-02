@@ -31,6 +31,6 @@ Before launch, compare your file’s SHA-256 with the matching value above.
 
 Checks covered 1,515 synthetic samples. Detection rates and throughput on physical phones remain untested.
 
-[Setup & usage](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/README.md) · [Tests](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/docs/security/verification.md) · [History](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/CHANGELOG.md) · [Roadmap & gaps](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/ROADMAP.md)
+[Setup & usage](README.md#빠른-시작) · [Tests](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/docs/security/verification.md) · [History](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/CHANGELOG.md) · [Roadmap & gaps](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/ROADMAP.md)
 
 </details>
