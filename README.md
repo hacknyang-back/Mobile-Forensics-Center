@@ -16,6 +16,46 @@
   <p><a href="#핵심-기능">핵심 기능</a> · <a href="#동작-흐름">동작 흐름</a> · <a href="#화면-갤러리">화면 갤러리</a> · <a href="#아키텍처">아키텍처</a> · <a href="#빠른-시작">빠른 시작</a> · <a href="#사용-엔진과-라이선스">엔진과 라이선스</a> · <a href="#검증-기록">검증 기록</a> · <a href="#알려진-제한">알려진 제한</a></p>
 </div>
 
+[English](README.en.md)　/　**HackNyang**　/　정식판
+
+## MFC · Trace · Ubuntu 22.04 · Windows x64
+
+**모바일 자료에 남은 흔적을 정답과 대조합니다.**
+
+합성 사건을 열고 수집 파일의 무결성을 확인한 뒤 탐지 근거와 누락을 설명하세요.
+
+[설치·사용](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/README.md) · [검증](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/docs/security/verification.md) · [개발 기록](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/CHANGELOG.md) · [계획·남은 검증](https://github.com/hacknyang-back/Mobile-Forensics-Center/blob/73f1c1343cb6a952d4aefee2a81cdb42fe5504e0/ROADMAP.md)
+
+<details>
+<summary>화면 보기 · MFC · Trace · v0.3.0</summary>
+
+![MFC · Trace — 모바일 자료에 남은 흔적을 정답과 대조합니다.](docs/screenshots/overview.png)
+
+</details>
+
+### 설치와 다운로드
+
+Windows는 Setup 파일을 사용합니다. Ubuntu는 압축을 풀고 Linux 안내에 따라 Python 3.12와 uv를 준비합니다.
+
+#### [v0.3.0](https://github.com/hacknyang-back/Mobile-Forensics-Center/releases/tag/v0.3.0) · 2026-12-27 UTC
+
+- [hacknyang-0.3.0.tar.gz](https://github.com/hacknyang-back/Mobile-Forensics-Center/releases/download/v0.3.0/hacknyang-0.3.0.tar.gz)  
+  SHA-256 `30d9f84503508722f47f98c8c2fbdec0b3cc52b469966c6c6f4871072a09c2e2`
+- [HackNyang-MFC-Setup-0.3.0-x64.exe](https://github.com/hacknyang-back/Mobile-Forensics-Center/releases/download/v0.3.0/HackNyang-MFC-Setup-0.3.0-x64.exe)  
+  SHA-256 `af069d54ead29027b8ff95a25429c72d26f374c6649ea0b9abf8ba61361cf6a1`
+
+[SHA256SUMS](https://github.com/hacknyang-back/Mobile-Forensics-Center/releases/download/v0.3.0/SHA256SUMS)
+
+실행 전 파일별 SHA-256을 위 GitHub 릴리스 값과 대조하세요.
+
+### 확인한 범위와 한계
+
+합성 자료 1,515개를 대조했습니다. 실제 휴대폰의 탐지율과 처리 속도는 미검증입니다.
+
+위 근거는 링크한 발행판 기준입니다. 아래에는 기본 브랜치의 상세 사용법과 이전 판의 기록이 포함될 수 있습니다.
+
+---
+
 <br>
 
 MFC는 휴대폰 주인이 동의한 Android 기기를 USB(또는 에뮬레이터는 네트워크 ADB)로 연결해, Google 공식 **ADB**, MVT 프로젝트의 수집 도구 **AndroidQF**, Amnesty International이 만든 **MVT(Mobile Verification Toolkit)** 를 정해진 순서로 실행합니다. 원본 수집물은 읽기 전용으로 잠그고 SHA-256으로 고정하며, MVT 경고와 기기 설정을 **"특이사항 없음 · 보안 설정 개선 권장 · 확인 필요 · 의심 흔적 · 침해 지표 일치"** 같은 상태와 초록·주황·빨강 요약 판정으로 정리합니다. 모든 화면과 보고서는 `127.0.0.1`에서만 열리고, 검사 자료는 밖으로 보내지 않습니다.
